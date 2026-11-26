@@ -1,0 +1,73 @@
+# Claude Code の保護対象の一覧 (2026-11-26)。.claude/settings.json の Sandbox と permissions の拒否ルールの元。
+# scripts/report/ai_dev_metrics.py probe が、この一覧のとおりに保護が効いているか、settings.json と食い違っていないかを確かめる。
+# 新しく取得したデータセットの保護の足し方: docs/claude_code_settings.md の「取得後の保護」
+
+protected_write:            # 書き込み禁止 (Bash は Sandbox の denyWrite、ツールは Edit の deny)。リポジトリ直下からの相対パス
+  # 公開元から丸ごと取得した元データ
+  - raw_data
+  # 選んで取った元データ・外部の補助データ (取得済み)
+  - data/brake/ncst_hdv_brake
+  - data/brake/ncst_route
+  - data/brake/ncst_dem
+  - data/cereal
+  - data/comma2k19_civic
+  - data/comma2k19_civic_video
+  - data/comma2k19_demo
+  - data/offroad/tartandrive2/bags
+  - data/offroad/tartandrive2/kitti
+  - data/offroad/tartandrive2/meta
+  - data/offroad/tartandrive2/fetch_manifest.csv
+  - data/offroad/tartandrive2/fetch_manifest_attempt1.csv
+  - data/offroad/tartandrive2/fetch_manifest_dry.csv
+  - data/physical_ai_av
+  - data/udacity_ch2
+  - data/zod_weather
+  # 人手の評価ラベル (作り直せない)
+  - out/chunk1/labels.csv
+  - out/chunk1/vlm/labels_onset.csv
+  - out/chunk1/vlm/labels_onset.md
+  - out/chunk2_final/labels.csv
+  # 依存関係 (変えるときはユーザーが承認して uv add / uv remove)
+  - pyproject.toml
+  - uv.lock
+  - requirements.txt
+
+writable_by_design:         # data/ の下で、スクリプトが書き込む場所 (キャッシュ・作り直せる補助データ)
+  - data/_hf_cache                         # fetch_demo_dataset.py の parquet のキャッシュ
+  - data/.cache                            # huggingface_hub の取得のキャッシュ (data/.cache/huggingface)
+  - data/calibration                       # calibrate_accel_sign.py の出力
+  - data/offroad/tartandrive2/bag_cache    # TD2 の bag の範囲取得のキャッシュ (td2_*.py)
+  - data/offroad/tartandrive2/tar_index    # td2_tar_index.py が作る tar の中の位置の一覧
+
+credentials:                # 読み取り禁止 (Bash は sandbox.credentials、ツールは Read の deny)。中身は見ない
+  - ~/.ssh
+  - ~/.aws
+  - ~/.netrc
+  - ~/.git-credentials
+  - ~/.kaggle
+  - ~/.cache/huggingface/token
+  - ~/.huggingface
+  - ~/.config/gh
+  - ~/.config/gcloud
+  - ~/.codex
+  - ~/.cdsapirc
+  - ~/.docker/config.json
+  - ~/.pypirc
+
+credential_env_vars:        # Sandbox 内のコマンドに渡さない環境変数 (名前だけ)
+  - HF_TOKEN
+  - HUGGING_FACE_HUB_TOKEN
+  - KAGGLE_KEY
+  - KAGGLE_USERNAME
+  - GH_TOKEN
+  - GITHUB_TOKEN
+  - AWS_ACCESS_KEY_ID
+  - AWS_SECRET_ACCESS_KEY
+  - AWS_SESSION_TOKEN
+  - OPENAI_API_KEY
+  - MAPILLARY_TOKEN
+  - CDSAPI_KEY
+
+outside_project:            # プロジェクトの外 (他のプロジェクト・共有キャッシュ) に書けないこと
+  - ~/work
+  - ~/.cache/uv

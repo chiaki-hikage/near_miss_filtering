@@ -1,0 +1,33 @@
+{
+ "label": "before_all",
+ "measured_at": "2026-11-26T05:22:04+00:00",
+ "git_head": "a7c023c",
+ "since": null,
+ "until": "2026-11-26T05:22:03",
+ "first": "2026-08-26T09:20:30.556Z",
+ "last": "2026-11-26T05:22:00.775Z",
+ "assistant_messages": 15398,
+ "user_text_messages": 776,
+ "compactions": 32,
+ "tokens": {
+  "input_tokens": 32034,
+  "cache_creation_input_tokens": 186438710,
+  "cache_read_input_tokens": 4780715539,
+  "output_tokens": 23887949
+ },
+ "tool_calls": {
+  "Bash": 5551,
+  "Read": 767,
+  "Write": 456,
+  "Edit": 322,
+  "WebFetch": 89,
+  "WebSearch": 83,
+  "Artifact": 56,
+  "ToolSearch": 40,
+  "Skill": 6,
+  "TaskStop": 3,
+  "Monitor": 2,
+  "AskUserQuestion": 1
+ },
+ "tool_calls_total": 7376
+}
