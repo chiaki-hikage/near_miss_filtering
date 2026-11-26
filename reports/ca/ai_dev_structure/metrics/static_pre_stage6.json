@@ -1,0 +1,223 @@
+{
+ "label": "pre_stage6",
+ "measured_at": "2026-11-26T07:52:51+00:00",
+ "git_head": "1604e8d",
+ "always_loaded": {
+  "CLAUDE.md": {
+   "path": "CLAUDE.md",
+   "exists": true,
+   "lines": 74,
+   "chars": 3161,
+   "est_tokens": 1506
+  },
+  "MEMORY.md": {
+   "path": "/Users/hikage/.claude/projects/-Users-hikage-work-near-miss-filtering/memory/MEMORY.md",
+   "exists": true,
+   "lines": 5,
+   "chars": 521,
+   "est_tokens": 206
+  },
+  "skill_descriptions": {
+   "candidate-screen": 74,
+   "phenomenon-define": 93,
+   "run-record": 53,
+   "signal-verify": 77,
+   "weekly-slides": 70
+  },
+  "agent_descriptions": {
+   "dataset-scout": 63,
+   "evidence-reviewer": 66,
+   "physics-reviewer": 78
+  },
+  "est_tokens_total": 2286
+ },
+ "read_at_session_start": {
+  "claude-progress.md": {
+   "path": "claude-progress.md",
+   "exists": true,
+   "lines": 50,
+   "chars": 2679,
+   "est_tokens": 1085
+  },
+  "docs/roadmap.md": {
+   "path": "docs/roadmap.md",
+   "exists": true,
+   "lines": 41,
+   "chars": 3449,
+   "est_tokens": 1373
+  }
+ },
+ "on_demand": {
+  "skills": {
+   "candidate-screen": {
+    "path": ".claude/skills/candidate-screen/SKILL.md",
+    "exists": true,
+    "lines": 47,
+    "chars": 1734,
+    "est_tokens": 892
+   },
+   "phenomenon-define": {
+    "path": ".claude/skills/phenomenon-define/SKILL.md",
+    "exists": true,
+    "lines": 36,
+    "chars": 1587,
+    "est_tokens": 825
+   },
+   "run-record": {
+    "path": ".claude/skills/run-record/SKILL.md",
+    "exists": true,
+    "lines": 24,
+    "chars": 1078,
+    "est_tokens": 469
+   },
+   "signal-verify": {
+    "path": ".claude/skills/signal-verify/SKILL.md",
+    "exists": true,
+    "lines": 32,
+    "chars": 1343,
+    "est_tokens": 639
+   },
+   "weekly-slides": {
+    "path": ".claude/skills/weekly-slides/SKILL.md",
+    "exists": true,
+    "lines": 101,
+    "chars": 4021,
+    "est_tokens": 1834
+   }
+  },
+  "agents": {
+   "dataset-scout": {
+    "path": ".claude/agents/dataset-scout.md",
+    "exists": true,
+    "lines": 35,
+    "chars": 1714,
+    "est_tokens": 945
+   },
+   "evidence-reviewer": {
+    "path": ".claude/agents/evidence-reviewer.md",
+    "exists": true,
+    "lines": 30,
+    "chars": 1201,
+    "est_tokens": 630
+   },
+   "physics-reviewer": {
+    "path": ".claude/agents/physics-reviewer.md",
+    "exists": true,
+    "lines": 33,
+    "chars": 1369,
+    "est_tokens": 781
+   }
+  }
+ },
+ "memory": {
+  "files": 16,
+  "chars": 26654
+ },
+ "docs": {
+  "files": 69,
+  "chars": 690726,
+  "top_level_prefixes": {
+   "zod": 13,
+   "vibration": 7,
+   "brake": 6,
+   "near": 6,
+   "offroad": 5,
+   "crosswind": 2,
+   "vlm": 2,
+   "physical": 1,
+   "environment": 1,
+   "pipeline": 1,
+   "project": 1,
+   "udacity": 1,
+   "l1": 1,
+   "io": 1,
+   "comma2k19": 1,
+   "jerk": 1,
+   "claude": 1,
+   "roadmap": 1,
+   "comma": 1,
+   "kit": 1,
+   "signals": 1,
+   "label": 1,
+   "datasets": 1,
+   "comma1M": 1,
+   "event": 1,
+   "sideslip": 1
+  }
+ },
+ "phenomenon_cards": 7,
+ "docs_indexed_ratio": 1.0,
+ "code": {
+  "py_files": 260,
+  "py_lines": 56547
+ },
+ "duplication": {
+  "ffmpeg": {
+   "files": 27,
+   "folders": 12
+  },
+  "summary_json_writer": {
+   "files": 39,
+   "folders": 8
+  },
+  "yaml_safe_load_direct": {
+   "files": 74,
+   "folders": 13
+  },
+  "near_miss_config": {
+   "files": 48,
+   "folders": 11
+  },
+  "fetch_log_or_sha256": {
+   "files": 22,
+   "folders": 9
+  }
+ },
+ "settings": {
+  "settings.json": {
+   "permissions": {
+    "deny": 48,
+    "ask": 19,
+    "allow": 1
+   },
+   "sandbox_flags": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "failIfUnavailable": true
+   },
+   "sandbox_filesystem": {
+    "denyWrite": 26
+   },
+   "sandbox_network": {
+    "allowedDomains": 8,
+    "deniedDomains": 5
+   },
+   "credentials": {
+    "files": 13,
+    "envVars": 12
+   },
+   "env_keys": [
+    "HF_HUB_DISABLE_TELEMETRY",
+    "UV_FROZEN"
+   ]
+  },
+  "settings.local.json": {
+   "permissions": {
+    "allow": 0,
+    "ask": 0,
+    "deny": 0
+   },
+   "sandbox_flags": {},
+   "sandbox_filesystem": {},
+   "sandbox_network": {
+    "allowedDomains": 0
+   },
+   "credentials": {},
+   "env_keys": [
+    "MPLCONFIGDIR",
+    "UV_CACHE_DIR"
+   ]
+  }
+ }
+}

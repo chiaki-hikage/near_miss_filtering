@@ -1,0 +1,44 @@
+{
+ "label": "before_all_dedup",
+ "measured_at": "2026-11-26T07:48:31+00:00",
+ "git_head": "1604e8d",
+ "since": null,
+ "until": "2026-11-26T05:22:00",
+ "main": {
+  "first": "2026-08-26T09:20:30.556Z",
+  "last": "2026-11-26T05:21:52.967Z",
+  "api_responses": 4271,
+  "user_text_messages": 776,
+  "compactions": 32,
+  "tokens": {
+   "input_tokens": 8974,
+   "cache_creation_input_tokens": 36331439,
+   "cache_read_input_tokens": 1310779956,
+   "output_tokens": 5797992
+  },
+  "tool_calls": {
+   "Bash": 5551,
+   "Read": 767,
+   "Write": 456,
+   "Edit": 322,
+   "WebFetch": 89,
+   "WebSearch": 83,
+   "Artifact": 56,
+   "ToolSearch": 40,
+   "Skill": 6,
+   "TaskStop": 3,
+   "Monitor": 2,
+   "AskUserQuestion": 1
+  },
+  "tool_calls_total": 7376,
+  "audit_hits": {}
+ },
+ "subagents": {},
+ "tokens_total": {
+  "input_tokens": 8974,
+  "cache_creation_input_tokens": 36331439,
+  "cache_read_input_tokens": 1310779956,
+  "output_tokens": 5797992
+ },
+ "audit_hits_total": 0
+}

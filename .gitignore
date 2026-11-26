@@ -47,3 +47,6 @@ reports/weekly/*/*.pptx
 # uv のキャッシュ (Claude Code の Sandbox 内では ~/.cache/uv に書けないため、プロジェクトの中に置く)
 .uv-cache/
 .mplconfig/
+
+# 評価の正解・条件の対応表 (評価のセッションに読ませない。git にも入れない。reports/ca/ai_dev_structure/README.md §3)
+/.eval_sealed/

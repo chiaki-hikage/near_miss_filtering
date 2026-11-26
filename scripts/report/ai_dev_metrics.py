@@ -42,7 +42,8 @@ def text_stats(p: Path) -> dict:
     if not p.exists():
         return {"path": str(p), "exists": False}
     t = p.read_text(encoding="utf-8", errors="replace")
-    return {"path": str(p.relative_to(ROOT) if p.is_relative_to(ROOT) else p), "exists": True,
+    shown = str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p).replace(str(Path.home()), "~", 1)
+    return {"path": shown, "exists": True,
             "lines": t.count("\n"), "chars": len(t), "est_tokens": est_tokens(t)}
 
 
@@ -235,32 +236,43 @@ def settings_consistency(cfg: dict) -> list[str]:
     return miss
 
 
-def cmd_session(a) -> dict:
-    since = a.since or ""
-    until = a.until or "9999"
-    tok = collections.Counter()
+USAGE_KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
+
+
+def scan_transcript(path: Path, since: str, until: str, audit: list[str]) -> dict:
+    """1 本の会話の記録を集計する。
+
+    1 回の API の応答は、同じ message.id で複数の行に分かれて記録される (内容のブロックごと)。usage は同じ値が
+    繰り返されるので、id ごとに 1 回だけ数える (各項目の最大値)。2026-11-26 より前の集計はこれをしておらず、約 4 倍に数えていた。
+    """
+    usage: dict[str, dict] = {}
     tools = collections.Counter()
-    n_user_text = n_compact = n_assistant = 0
+    n_user_text = n_compact = 0
     t_first = t_last = None
-    with open(Path(a.transcript).expanduser()) as fh:
+    audit_hits = collections.Counter()
+    with open(path) as fh:
         for line in fh:
             try:
                 d = json.loads(line)
             except json.JSONDecodeError:
                 continue
             ts = d.get("timestamp", "")
-            if not ts or ts < since or ts >= until or d.get("isSidechain"):
+            if not ts or ts < since or ts >= until:
                 continue
             typ = d.get("type")
             msg = d.get("message") or {}
             if typ == "assistant":
-                n_assistant += 1
-                for k, v in (msg.get("usage") or {}).items():
-                    if isinstance(v, int):
-                        tok[k] += v
+                mid = msg.get("id") or f"noid-{len(usage)}"
+                u = usage.setdefault(mid, {k: 0 for k in USAGE_KEYS})
+                for k in USAGE_KEYS:
+                    u[k] = max(u[k], int((msg.get("usage") or {}).get(k) or 0))
                 for c in msg.get("content") or []:
                     if isinstance(c, dict) and c.get("type") == "tool_use":
                         tools[c.get("name")] += 1
+                        blob = json.dumps(c.get("input"), ensure_ascii=False)
+                        for pat in audit:
+                            if pat in blob:
+                                audit_hits[pat] += 1
             elif typ == "user":
                 if d.get("isCompactSummary"):
                     n_compact += 1
@@ -268,13 +280,29 @@ def cmd_session(a) -> dict:
                 content = msg.get("content")
                 is_tool_result = isinstance(content, list) and any(
                     isinstance(c, dict) and c.get("type") == "tool_result" for c in content)
-                if not is_tool_result and d.get("userType") == "external" and not d.get("isMeta"):
+                if not is_tool_result and d.get("userType") == "external" and not d.get("isMeta") and not d.get("isSidechain"):
                     n_user_text += 1
             t_first = t_first or ts
             t_last = ts
-    return {"since": since or None, "until": a.until, "first": t_first, "last": t_last,
-            "assistant_messages": n_assistant, "user_text_messages": n_user_text, "compactions": n_compact,
-            "tokens": dict(tok), "tool_calls": dict(tools.most_common()), "tool_calls_total": sum(tools.values())}
+    tok = {k: sum(u[k] for u in usage.values()) for k in USAGE_KEYS}
+    return {"first": t_first, "last": t_last, "api_responses": len(usage), "user_text_messages": n_user_text,
+            "compactions": n_compact, "tokens": tok, "tool_calls": dict(tools.most_common()),
+            "tool_calls_total": sum(tools.values()), "audit_hits": dict(audit_hits)}
+
+
+def cmd_session(a) -> dict:
+    """主会話の記録と、同じ会話の Subagent の記録 (<会話の ID>/subagents/*.jsonl) を、別々に集計する。"""
+    since, until = a.since or "", a.until or "9999"
+    main_path = Path(a.transcript).expanduser()
+    audit = a.audit or []
+    out = {"since": a.since, "until": a.until, "main": scan_transcript(main_path, since, until, audit), "subagents": {}}
+    sub_dir = main_path.with_suffix("") / "subagents"
+    for p in sorted(sub_dir.glob("*.jsonl")) if sub_dir.exists() else []:
+        out["subagents"][p.stem] = scan_transcript(p, since, until, audit)
+    tot = {k: out["main"]["tokens"][k] + sum(s["tokens"][k] for s in out["subagents"].values()) for k in USAGE_KEYS}
+    out["tokens_total"] = tot
+    out["audit_hits_total"] = sum(out["main"]["audit_hits"].values()) + sum(sum(s["audit_hits"].values()) for s in out["subagents"].values())
+    return out
 
 
 def main() -> int:
@@ -288,6 +316,7 @@ def main() -> int:
     t.add_argument("--transcript", required=True)
     t.add_argument("--since")
     t.add_argument("--until")
+    t.add_argument("--audit", nargs="*", help="道具の入力に現れたら数える文字列 (評価で読ませないパスなど)")
     for x in (s, p, t):
         x.add_argument("--out", type=Path)
         x.add_argument("--label", default="")
