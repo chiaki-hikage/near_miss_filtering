@@ -137,6 +137,8 @@
       "WebFetch(domain:dropboxusercontent.com)",
       "WebFetch(domain:*.dropboxusercontent.com)",
       "WebFetch(domain:cds.climate.copernicus.eu)",
+      "mcp__claude_ai_Claude_Docs__*",
+      "mcp__easel__*",
       "Bash(git push --force*)",
       "Bash(git push -f*)"
     ],

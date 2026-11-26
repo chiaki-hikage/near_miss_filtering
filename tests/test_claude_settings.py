@@ -49,3 +49,9 @@ def test_protected_and_writable_do_not_overlap():
     prot, writ = set(cfg["protected_write"]), set(cfg["writable_by_design"])
     for w in writ:
         assert not any(w == p or w.startswith(p + "/") for p in prot), w
+
+
+def test_unused_mcp_servers_are_denied():
+    """このプロジェクトでは使わない MCP (2026-11-26 にユーザーが決めた)。"""
+    deny = set(_settings()["permissions"]["deny"])
+    assert {"mcp__claude_ai_Claude_Docs__*", "mcp__easel__*"} <= deny

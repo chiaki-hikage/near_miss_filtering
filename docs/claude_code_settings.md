@@ -26,6 +26,7 @@ Sandbox が守るのは Bash (とその子プロセス) だけで、Claude の R
 | 認証情報 (13 か所)・環境変数 (12 個) | `credentials` (deny。ファイルは有無も見えない。環境変数は渡されない) | `deny: Read(~/...)` (Grep・Glob にも、できる範囲で効く) |
 | 通信 | `network.allowedDomains` (基盤だけ)、`deniedDomains` (Dropbox・CDS) | `deny: WebFetch(domain:...)` (Dropbox・CDS) |
 | 元に戻しにくい操作 | — | `ask`: git の push・checkout・switch・reset・rebase・merge・clean・branch -D・stash drop、`rm -r`、`uv add/remove/lock/sync`、`codex`、`aria2c`、`aws`。`deny`: `git push --force` |
+| MCP | — | `deny: mcp__claude_ai_Claude_Docs__*`・`mcp__easel__*` (このプロジェクトでは使わない。2026-11-26 にユーザーが決めた。Claude Docs は内容を claude.ai に保存する。easel は図を画面に出すだけで、報告の図は matplotlib で作り直せるように作る)。拒否した道具は一覧から消え、道具の説明の分の文脈も減る |
 | 権限の確認を省くモード | — | `disableBypassPermissionsMode: disable` |
 
 **パスの書き方 (間違えやすい):**
