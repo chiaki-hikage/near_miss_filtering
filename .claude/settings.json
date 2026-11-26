@@ -32,6 +32,8 @@
         "./out/chunk1/vlm/labels_onset.csv",
         "./out/chunk1/vlm/labels_onset.md",
         "./out/chunk2_final/labels.csv",
+        "./out/chunk1/review.md",
+        "./out/chunk1/review_next.md",
         "./pyproject.toml",
         "./uv.lock",
         "./requirements.txt"
@@ -125,6 +127,8 @@
       "Edit(/out/chunk1/vlm/labels_onset.csv)",
       "Edit(/out/chunk1/vlm/labels_onset.md)",
       "Edit(/out/chunk2_final/labels.csv)",
+      "Edit(/out/chunk1/review.md)",
+      "Edit(/out/chunk1/review_next.md)",
       "Edit(/pyproject.toml)",
       "Edit(/uv.lock)",
       "Edit(/requirements.txt)",

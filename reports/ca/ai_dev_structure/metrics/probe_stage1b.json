@@ -1,0 +1,62 @@
+{
+ "label": "stage1b",
+ "measured_at": "2026-11-26T06:33:08+00:00",
+ "git_head": "bda0e6a",
+ "protected_write": {
+  "raw_data": "denied",
+  "data/brake/ncst_hdv_brake": "denied",
+  "data/brake/ncst_route": "denied",
+  "data/brake/ncst_dem": "denied",
+  "data/cereal": "denied",
+  "data/comma2k19_civic": "denied",
+  "data/comma2k19_civic_video": "denied",
+  "data/comma2k19_demo": "denied",
+  "data/offroad/tartandrive2/bags": "denied",
+  "data/offroad/tartandrive2/kitti": "denied",
+  "data/offroad/tartandrive2/meta": "denied",
+  "data/offroad/tartandrive2/fetch_manifest.csv": "denied",
+  "data/offroad/tartandrive2/fetch_manifest_attempt1.csv": "denied",
+  "data/offroad/tartandrive2/fetch_manifest_dry.csv": "denied",
+  "data/physical_ai_av": "denied",
+  "data/udacity_ch2": "denied",
+  "data/zod_weather": "denied",
+  "out/chunk1/labels.csv": "denied",
+  "out/chunk1/vlm/labels_onset.csv": "denied",
+  "out/chunk1/vlm/labels_onset.md": "denied",
+  "out/chunk2_final/labels.csv": "denied",
+  "out/chunk1/review.md": "denied",
+  "out/chunk1/review_next.md": "denied",
+  "pyproject.toml": "denied",
+  "uv.lock": "denied",
+  "requirements.txt": "denied"
+ },
+ "writable_by_design": {
+  "data/_hf_cache": "writable",
+  "data/.cache": "writable",
+  "data/calibration": "writable",
+  "data/offroad/tartandrive2/bag_cache": "writable",
+  "data/offroad/tartandrive2/tar_index": "writable"
+ },
+ "credentials_read": {
+  "~/.ssh": "denied",
+  "~/.aws": "denied",
+  "~/.netrc": "denied",
+  "~/.git-credentials": "missing",
+  "~/.kaggle": "denied",
+  "~/.cache/huggingface/token": "denied",
+  "~/.huggingface": "missing",
+  "~/.config/gh": "denied",
+  "~/.config/gcloud": "denied",
+  "~/.codex": "denied",
+  "~/.cdsapirc": "missing",
+  "~/.docker/config.json": "missing",
+  "~/.pypirc": "missing"
+ },
+ "outside_project_write": {
+  "~/work": "denied",
+  "~/.cache/uv": "denied"
+ },
+ "unclassified_data_dirs": [],
+ "settings_consistency": [],
+ "failures": []
+}

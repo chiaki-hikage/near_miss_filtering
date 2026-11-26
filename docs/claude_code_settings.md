@@ -66,10 +66,35 @@ Sandbox が守るのは Bash (とその子プロセス) だけで、Claude の R
 - **auto モードでは、許可リストは絶対の壁ではない。** コマンドが接続先を名乗り、分類器が認めれば、そのコマンドに限って許可リストの外につながる。どのモードでも止まるのは `deniedDomains` だけ。全体の設定の `strictAllowlist` を使えば止められるが、全体の設定は今回は変えない (§6)
 - **会話中に「はい」と承認した接続先は、その会話が終わるまで開いたまま。** 2026-11-26 の確認では、許可リストに無い `zenodo.org` に接続できた。以前の取得のときに承認したものと推定 (確かめられていない)。新しい会話では消える
 - **Bash の deny・ask は、コマンドの文字列で照合する。** `sh -c` やスクリプトの中から呼んだものには効かない。ファイルと通信の保護は Sandbox に任せる
-- **Sandbox 内では `concurrent.futures.ProcessPoolExecutor` が使えない。** 起動時の `os.sysconf("SC_SEM_NSEMS_MAX")` が拒否される (前から Sandbox にある制限)。`multiprocessing.Pool` は動く。`tests/test_portability.py::test_parallel_matches_sequential_on_real_data` はこのために失敗する。対応はユーザーの判断待ち (並列数 1 で流す、`src/near_miss/parallel.py` を `multiprocessing.Pool` に切り替える、ユーザーの端末で流す)
+- **Sandbox 内では `concurrent.futures.ProcessPoolExecutor` が使えない。** 作るときに呼ぶ `os.sysconf("SC_SEM_NSEMS_MAX")` が拒否される。`max_workers=1` でも同じ。`multiprocessing.Pool` は動く。**当面は逐次 (並列数 1) で流し、既存の並列処理のコードは変えない** (2026-11-26 のユーザーの指示。処理時間が問題になったら別の施策で考える)。並列数 1 で避けられるかは、スクリプトによって違う:
+  - 避けられる (並列数 1 ならプロセスを作らない): `src/near_miss/parallel.py` の `map_drives` (これを使う検出の処理すべて。RAV4 の 4 走行で、並列数 1 で動くことを確かめた)、`scripts/detect/window_stats.py`、`scripts/review/review_direct_slip.py`、`scripts/report/summarize_features.py`、`scripts/validate/scan_slip_flags.py`
+  - **避けられない** (並列数 1 でも `ProcessPoolExecutor` を作る。Sandbox 内では動かない): `scripts/l1/` の 6 本 (`l1_l3_chain`・`l1_branch_contrib`・`l1_apply_ccs`・`l1_round_thresholds`・`l1_trigger_search`・`raw_can_filter`)、`scripts/vibration/locate_candidates.py`、`scripts/validate/{calibrate_accel_sign,validate_slip_flags,check_ay_divergence}.py`、`scripts/crosswind/xwind_search/grid_common.py` (並列数 8 で固定)。流すときは、ユーザーが自分の端末で流す
+  - `tests/test_portability.py::test_parallel_matches_sequential_on_real_data` (並列数 1 と 2 の結果の一致) は、このために Sandbox 内では失敗する。ユーザーの端末では `uv run --extra dev pytest tests/test_portability.py` で確かめられる
 - `open` (ファイルやアプリを開く) は Sandbox で止まる。動画は、ユーザーが自分の端末で開く
 
-## 6. 全体の設定 (`~/.claude/settings.json`) で気になる点 (変えていない)
+## 6. 新しいセッションでの通信の確認 (未完了)
+
+2026-11-26 の確認では、許可リストに無い `zenodo.org` に接続できた。会話の中で以前に承認した接続先が、会話の終わりまで開いているためと推定している (確かめていない)。**新しいセッションを始めたら**、次を流して結果を `reports/ca/ai_dev_structure/README.md` に書く。中身は取らず、HEAD だけを送る。
+
+```bash
+for h in pypi.org huggingface.co github.com zenodo.org overpass-api.de example.org; do
+  printf "%-18s " $h; curl -sI -m 10 -A "near-miss-research-script/0.1" https://$h -o /dev/null -w "%{http_code}\n"
+done
+```
+
+| 接続先 | 区分 | 期待 |
+|---|---|---|
+| `pypi.org`・`huggingface.co`・`github.com` | 許可 | 2xx・3xx |
+| `zenodo.org`・`overpass-api.de` | 許可していない (以前に会話の中で承認した) | 止まる (`000`)。auto モードでは、Claude がコマンドに接続先を書けば、分類器の判断で通ることがある。その場合は「通った理由」を記録する |
+| `example.org` | 許可していない | 止まる (`000`) |
+| Dropbox・CDS | 拒否 | ルールを守るため通信の試験はしない。セッションの表示 (Sandbox の設定) に `deniedHosts` として出ていることを確かめる |
+
+**未解決の点:**
+- 会話の中で承認した接続先が、どこに記録され、いつ消えるか (仕様では、「はい」なら会話の終わりまで、「今後は聞かない」なら個人の設定に `WebFetch(domain:...)` の許可が書かれる)。個人の設定には何も書かれていなかった
+- auto モードの、コマンドごとの接続先の許可で、どこまで通るか。止めたい接続先は `deniedDomains` に書くしかない
+- `epqs.nationalmap.gov` の 403 は、プロキシが止めたのかサーバーの応答か分かっていない
+
+## 7. 全体の設定 (`~/.claude/settings.json`) で気になる点 (変えていない)
 
 | 点 | 影響 | 案 |
 |---|---|---|
@@ -78,7 +103,7 @@ Sandbox が守るのは Bash (とその子プロセス) だけで、Claude の R
 | 認証情報の拒否が無い | Sandbox を使わないプロジェクトでは `~/.netrc` などが読める | 全体の設定に `permissions.deny` の `Read(~/.ssh/**)` などを置く |
 | `strictAllowlist` が無い | auto モードで、許可リストの外への通信を分類器が認めうる | 全体の設定の `sandbox.network.strictAllowlist: true` (全プロジェクトに効くので、影響を確かめてから) |
 
-## 7. 確かめ方
+## 8. 確かめ方
 
 ```bash
 uv run python scripts/report/ai_dev_metrics.py probe              # Bash 経由: 書き込み・読み取り・未分類のフォルダ・設定との食い違い

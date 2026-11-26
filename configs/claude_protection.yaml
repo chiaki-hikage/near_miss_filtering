@@ -27,6 +27,8 @@ protected_write:            # 書き込み禁止 (Bash は Sandbox の denyWrite
   - out/chunk1/vlm/labels_onset.csv
   - out/chunk1/vlm/labels_onset.md
   - out/chunk2_final/labels.csv
+  - out/chunk1/review.md                  # 人が判定を書き込んだ確認シート
+  - out/chunk1/review_next.md
   # 依存関係 (変えるときはユーザーが承認して uv add / uv remove)
   - pyproject.toml
   - uv.lock
