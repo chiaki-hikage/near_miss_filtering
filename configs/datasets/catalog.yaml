@@ -1,0 +1,162 @@
+# データセットのカタログ (2026-11-26 に作った)。使った・検討したデータセットの事実を 1 か所に置く。
+# 詳しい説明は各文書 (doc)。値は文書と取得の記録から写した。確かめていない値は "?" (推測で埋めない)。
+# 新しく調べたら (dataset-scout の結果をユーザーと確かめたら)、ここに 1 項目足し、docs/datasets.md の表は必要なときに直す。
+# 一覧の表示: uv run python scripts/report/dataset_matrix.py [--phenomenon <id>]
+#
+# 信号の記号: o = そのまま使える / d = 使えるが制約あり (note に書く) / x = 無いことを確認 / "?" = 調べていない
+# internal_use (企業内の研究で使えるか): ok / conditional (条件付き。note) / ask (要確認) / no (使えない)
+
+signals_vocab: [speed, accel_long, accel_lat, yaw_rate, steer_angle, wheel_speed_4, brake_pressure, brake_temp,
+                pedal, gnss, video_front, radar_lead, suspension_stroke, ambient_temp, battery_temp, regen, weather_obs]
+
+datasets:
+  comma2k19:
+    source: comma.ai (GitHub commaai/comma2k19、Hugging Face)
+    license: MIT (2026-11-26 に GitHub の LICENSE で確認)
+    internal_use: ok
+    access: public
+    local: [raw_data/Chunk_1, raw_data/Chunk_2, data/comma2k19_civic, data/comma2k19_civic_video, data/comma2k19_demo]
+    scope: RAV4 と Civic の 2 台。CA-280 の高速道路だけ。33 h (公称)
+    signals: {speed: o, accel_long: o, accel_lat: o, yaw_rate: o, steer_angle: o, wheel_speed_4: o,
+              brake_pressure: d, brake_temp: "?", pedal: d, gnss: o, video_front: o, radar_lead: d,
+              suspension_stroke: "?", ambient_temp: "?", battery_temp: "?", regen: "?", weather_obs: x}
+    note: RAV4 の 0x224 は単位不明の運転者側の制動量。Civic の 0x1E7 も単位不明。Civic のジャイロはバイアスがドリフトする。天候は外部の観測 (SFO・METAR) と突き合わせた
+    docs: [comma2k19_data, signals_rav4, brake_performance_rav4, crosswind_civic_feasibility]
+    phenomena: [can_maneuver, slip, vibration, crosswind, brake_fade]
+
+  commaCarSegments:
+    source: Hugging Face commaai/commaCarSegments
+    license: "?"
+    internal_use: ask
+    access: public
+    local: [raw_data/comma_car_segments]
+    scope: 188,883 セグメント (実測)、230 車種キー。手元で処理したのは Toyota 4 車種 × 2,000
+    signals: {speed: o, accel_long: o, accel_lat: o, yaw_rate: o, steer_angle: o, wheel_speed_4: o,
+              brake_pressure: o, brake_temp: "?", pedal: "?", gnss: x, video_front: x, radar_lead: "?",
+              suspension_stroke: "?", ambient_temp: "?", battery_temp: "?", regen: "?", weather_obs: x}
+    note: 利用条件を文書に記録していない (要確認)。rlog に GPS が無い。ハイブリッド・EV の車種を含むので、回生・電池の信号がある可能性 (未確認)
+    docs: [comma_car_segments, sideslip_filter, l1_filter]
+    phenomena: [can_maneuver, slip]
+
+  comma1M:
+    source: Hugging Face commaai/comma1M
+    license: "?"
+    internal_use: ask
+    access: public
+    local: [raw_data/comma1M]
+    scope: 4,216 セグメント、70.4 h。手元で 834 件
+    signals: {speed: d, accel_long: d, accel_lat: d, yaw_rate: d, steer_angle: x, wheel_speed_4: x,
+              brake_pressure: x, brake_temp: x, pedal: x, gnss: o, video_front: d, radar_lead: x,
+              suspension_stroke: x, ambient_temp: "?", battery_temp: x, regen: x, weather_obs: x}
+    note: 利用条件を文書に記録していない (要確認)。CAN なし。運動は自己位置推定の出力 (実測ではない)。映像は縮小画像
+    docs: [comma1M]
+    phenomena: [crosswind, can_maneuver]
+
+  kit_msdm:
+    source: KIT (RADAR4KIT)
+    license: CC BY-SA 4.0
+    internal_use: ok
+    access: public
+    local: [raw_data/kit_msdm]
+    scope: 閉鎖路で横方向の限界まで。41 走行、42.3 分、1000 Hz。1 台 (IONIQ 5 後輪駆動)
+    signals: {speed: o, accel_long: o, accel_lat: o, yaw_rate: o, steer_angle: d, wheel_speed_4: d,
+              brake_pressure: x, brake_temp: x, pedal: "?", gnss: "?", video_front: "?", radar_lead: x,
+              suspension_stroke: "?", ambient_temp: "?", battery_temp: "?", regen: "?", weather_obs: x}
+    note: 舵角はタイヤの切れ角。輪速は前左だけで、限界走行には無い。EV なので回生の信号の有無は確かめる価値がある (未確認)
+    docs: [kit_msdm]
+    phenomena: [slip]
+
+  zod:
+    source: Zenseact (公式サイト。Dropbox の共有リンクはユーザーが扱う)
+    license: CC BY-SA 4.0 (利用の申請が要る。承認済み)
+    internal_use: ok
+    access: user_terminal
+    local: [raw_data/zod]
+    scope: Sequences full のうち 177 走行を解析 (docs/zod_full_screening.md)。欧州
+    signals: {speed: o, accel_long: o, accel_lat: o, yaw_rate: o, steer_angle: "?", wheel_speed_4: "?",
+              brake_pressure: d, brake_temp: "?", pedal: d, gnss: o, video_front: o, radar_lead: "?",
+              suspension_stroke: "?", ambient_temp: "?", battery_temp: "?", regen: "?", weather_obs: d}
+    note: ブレーキは on/off だけ。気象は外部の観測 (DWD・SMHI) と突き合わせる。取得はユーザーが別のターミナルで行う
+    docs: [zod, zod_signals, zod_full_inventory, zod_full_screening, zod_full_weather, zod_download]
+    phenomena: [crosswind]
+
+  tartandrive2:
+    source: CMU AirLab
+    license: CC BY 4.0
+    internal_use: ok
+    access: public
+    local: [data/offroad/tartandrive2]
+    scope: オフロード。55 走行、3.47 h。7 日 (2023-09〜11)
+    signals: {speed: o, accel_long: o, accel_lat: o, yaw_rate: o, steer_angle: d, wheel_speed_4: d,
+              brake_pressure: "?", brake_temp: x, pedal: d, gnss: o, video_front: o, radar_lead: x,
+              suspension_stroke: d, ambient_temp: "?", battery_temp: "?", regen: "?", weather_obs: x}
+    note: racepak のヘッダの時刻は +1 s / 0 で切り替わる (補正できる)。controls の throttle と brake は中身が逆。舵角は指令値。ストロークは後輪だけ
+    docs: [offroad_vibration_datasets, offroad_tartandrive2_poc, offroad_tartandrive2_verification]
+    phenomena: [vibration]
+
+  ncst_hdv_brake:
+    source: NCST (Dryad / Zenodo、DOI 10.6086/D14H5C)
+    license: CC0
+    internal_use: ok
+    access: public
+    local: [data/brake/ncst_hdv_brake]
+    scope: 重量車。台上の試験と、高速道路の走行 (Cajon Pass と推定)
+    signals: {speed: o, accel_long: x, accel_lat: x, yaw_rate: x, steer_angle: x, wheel_speed_4: "?",
+              brake_pressure: o, brake_temp: o, pedal: "?", gnss: d, video_front: x, radar_lead: x,
+              suspension_stroke: x, ambient_temp: "?", battery_temp: x, regen: x, weather_obs: x}
+    note: 圧力・温度は 1 Hz。温度は表面より約 100 °C 低く測れていた可能性 (報告書)。列名 T と CJC が逆 (README)。GPS は 136.85 分で切れる
+    docs: [brake_fade_datasets, brake_fade_feasibility, brake_fade_safety]
+    phenomena: [brake_fade]
+
+  udacity_ch2_002:
+    source: Udacity self-driving-car (Academic Torrents の公式 .torrent)
+    license: MIT
+    internal_use: ok
+    access: user_terminal
+    local: [data/udacity_ch2]
+    scope: Lincoln MKZ、2016-11-18、HMB_1〜6 (HMB_2 が峠越え)
+    signals: {speed: o, accel_long: o, accel_lat: o, yaw_rate: o, steer_angle: o, wheel_speed_4: "?",
+              brake_pressure: d, brake_temp: x, pedal: o, gnss: o, video_front: o, radar_lead: "?",
+              suspension_stroke: "?", ambient_temp: "?", battery_temp: "?", regen: "?", weather_obs: x}
+    note: ブレーキはペダルとトルク (Nm のままだと減速の約 73% しか説明しないので校正する)。トレントの取得はユーザーの承認を得て行った (DHT などを切り、アップロード 0 B)
+    docs: [udacity_hmb_brake, brake_fade_datasets_round2]
+    phenomena: [brake_fade]
+
+  physical_ai_av:
+    source: NVIDIA (Hugging Face。同意が要る)
+    license: NVIDIA Autonomous Vehicle Dataset License Agreement
+    internal_use: conditional
+    access: user_terminal
+    local: [data/physical_ai_av]
+    scope: 一部のクリップだけを取得
+    signals: {speed: d, accel_long: d, accel_lat: d, yaw_rate: d, steer_angle: x, wheel_speed_4: x,
+              brake_pressure: x, brake_temp: x, pedal: x, gnss: x, video_front: o, radar_lead: "?",
+              suspension_stroke: x, ambient_temp: "?", battery_temp: x, regen: x, weather_obs: x}
+    note: 自動運転の用途に限り、商用・非商用とも可 (README)。派生物の配布・個人の特定は禁止。Ego Motion は anchor frame の推定値。CAN・舵角・位置・日付なし。HF のトークンが要るので、取得はユーザーが行う
+    docs: [physical_ai_av]
+    phenomena: [crosswind]
+
+  # 検討して、今は使わないもの
+  gr_cup:
+    source: Toyota GR Cup (Hack the Track)
+    license: Official Rules 15 条 (ハッカソンのためだけに使い、終了後に消す)
+    internal_use: "no"
+    access: none
+    local: []
+    scope: 前後の油圧・加速度・舵角・位置
+    signals: {}
+    note: 使うには TRD の許可が要る (問い合わせはユーザー)。GitHub の写しは使わない
+    docs: [brake_fade_datasets]
+    phenomena: [brake_fade]
+
+  bdd100k:
+    source: Berkeley DeepDrive
+    license: 非商用 (登録が要る)
+    internal_use: ask
+    access: none
+    local: []
+    scope: GPS/IMU と映像
+    signals: {}
+    note: 利用の可否はユーザーの判断待ち。公式の配布元に接続できなかったとき、第三者の写しは使わなかった (reports/ca/cases.md 2026-11-10)
+    docs: []
+    phenomena: [crosswind]

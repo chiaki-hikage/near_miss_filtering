@@ -6,6 +6,8 @@
 
 個別の詳細は各データセットの文書を参照。
 
+**2026-11-26 から、使った・検討したデータセットの事実 (利用条件・企業内の利用・信号の有無) は `configs/datasets/catalog.yaml` にまとめている** (表示: `uv run python scripts/report/dataset_matrix.py`)。下の表は 4 つのデータセットの詳しい比較。
+
 - comma2k19 → [comma2k19_data.md](comma2k19_data.md)
 - commaCarSegments → [comma_car_segments.md](comma_car_segments.md)
 - comma1M → [comma1M.md](comma1M.md)

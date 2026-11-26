@@ -14,7 +14,7 @@ C&A 目標 2 (生成 AI 活用による開発・業務生産性向上) の改善
 | 1 | Sandbox・Permissions | `.claude/settings.json` (共有) の新設、`.claude/settings.local.json` (個人) の整理、`docs/claude_code_settings.md` | 済 (§4.1) |
 | 2 | 文書の整理 | CLAUDE.md、現象カード、`docs/phenomena/README.md` (索引) | 済 (§4.3) |
 | 3 | Subagent・Skill | `.claude/agents/` 3 つ、`.claude/skills/` 4 つ | 済 (§4.4) |
-| 4 | カタログ・共通部品 | `configs/datasets/catalog.yaml`、`src/near_miss/common/` | |
+| 4 | カタログ・共通部品 | `configs/datasets/catalog.yaml`、`src/near_miss/common/` | 済 (§4.5) |
 | 5 | memory・引き継ぎ | memory の事実を docs へ移す、`claude-progress.md` を短くする | |
 | 6 | 実践 | 低温時の回生制限で工程 1〜3 を通す | |
 
@@ -221,3 +221,22 @@ Google Drive のコネクタは認証されておらず、使えない状態 (�
 - Skill 4 つは、作った直後にセッションの Skill の一覧に載った (実測)
 - Agent が使えることは、段階 6 で実際に呼んで確かめる
 - 試験 11 件 (`test_claude_settings.py`・`test_docs_index.py`) が通った
+
+### 4.5 段階 4: データセットのカタログ・共通の部品 (2026-11-26)
+
+**変更:**
+- `configs/datasets/catalog.yaml`: 使った・検討したデータセット 11 件。項目は、配布元、ライセンス、**企業内の研究で使えるか**、取得の方法、手元の場所、範囲、信号 17 種の o / d / x / ?、注意、文書、現象。値は文書と取得の記録から写した。確かめていない値は `?`。表示は `scripts/report/dataset_matrix.py`
+- `src/near_miss/common/`:
+  - `runlog`: run ID のフォルダを作る。上書きを拒む。`summary.json` に、コマンド・コミット・設定とそのハッシュ・入力を残す
+  - `media`: matplotlib の図から ffmpeg で動画を作る。容量の目標に合わせて 2 パスで書き出す
+  - `fetchlog`: 汎用の UA で取得し、sha256 と利用条件を記録する。利用条件の記録が無い取得と、Dropbox は拒む
+  - `risk`: 成分の正規化、欠けを許さない合成、ランク
+- 試験: `tests/test_common_modules.py` 8 件 (既存の `fade_risk_index.score` と同じ値になることを含む)、`tests/test_dataset_catalog.py` 4 件 (形、ライセンス不明なら「要確認」、手元の元データが保護の一覧にあること、文書と現象カードがあること)
+- `docs/datasets.md` に、カタログへの案内を 1 行足した
+
+**既存のコードは書き換えていない** (ユーザーの方針)。共通の部品は、これから書くスクリプトで使う。動画の書き出し 25 ファイル、`summary.json` の書き出し 37 ファイルは、そのまま残る。
+
+**分かったこと:**
+- **commaCarSegments と comma1M の利用条件が、どの文書にも書かれていない。** カタログでは「要確認」(ask) にした。どちらも、すでに解析に使っている
+- 低温時の回生制限に要る信号 (回生・電池の温度・外気温) は、手元のどのデータセットでも確かめていない (すべて `?` か `x`)。段階 6 の出発点
+- カタログを作る途中で、文書に根拠の無い値を 2 つ書いてしまった (ZOD の走行の数と、舵角の o)。書いた後の見直しで気づき、消した。カタログの値には、文書の根拠が要る
