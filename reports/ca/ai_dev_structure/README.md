@@ -12,7 +12,7 @@ C&A 目標 2 (生成 AI 活用による開発・業務生産性向上) の改善
 |---|---|---|---|
 | 0 | ベースライン | 測定スクリプト `scripts/report/ai_dev_metrics.py`、保護対象の一覧 `configs/claude_protection.yaml`、`metrics/*_before.json` | 済 |
 | 1 | Sandbox・Permissions | `.claude/settings.json` (共有) の新設、`.claude/settings.local.json` (個人) の整理、`docs/claude_code_settings.md` | 済 (§4.1) |
-| 2 | 文書の整理 | CLAUDE.md、現象カード、`docs/phenomena/README.md` (索引) | |
+| 2 | 文書の整理 | CLAUDE.md、現象カード、`docs/phenomena/README.md` (索引) | 済 (§4.3) |
 | 3 | Subagent・Skill | `.claude/agents/` 3 つ、`.claude/skills/` 4 つ | |
 | 4 | カタログ・共通部品 | `configs/datasets/catalog.yaml`、`src/near_miss/common/` | |
 | 5 | memory・引き継ぎ | memory の事実を docs へ移す、`claude-progress.md` を短くする | |
@@ -172,3 +172,26 @@ Google Drive のコネクタは認証されておらず、使えない状態 (�
 **効果 (推定):**
 - 外部に内容を保存する経路が 1 つ減る
 - 毎回読み込まれる文脈では、Claude Docs のサーバーの説明 (約 2,000 字)、道具の定義 3 つ、easel の作図の指示 (1 文) が減る。Claude Docs の使い方の説明 (約 2 万字) を誤って読み込むこともなくなる
+
+### 4.3 段階 2: CLAUDE.md・現象カード・文書の索引 (2026-11-26)
+
+**変更:**
+- CLAUDE.md: ユーザーが合意した案に書き換えた。対象の現象を今の一覧にし、6 工程と担い手の表、評価の 4 軸を混ぜないこと、memory にしか無かった守るルールを入れた。主な目的と特徴量の候補の箇条書きは、現象カードに移した
+- `docs/phenomena/`: 雛形 `TEMPLATE.md` (9 項目。評価の 4 軸は別々の行)、カード 7 枚、索引 `README.md` (現象 × 工程で、既存の文書 60 本をすべて参照)。既存の文書は動かしていない。`docs/project_structure.md` の docs の節に、入口を 1 行足した
+- 試験 `tests/test_docs_index.py`: 索引に載っていない文書、索引にあって存在しない文書、雛形の項目が欠けたカードを報告する
+
+**設計で決めたこと:**
+- 現象カードの機械で読める版 (提案の `configs/phenomena/<id>.yaml`) は作らない。カードの中身と重なり、2 か所を直すことになるため。必要な信号の一覧は、段階 4 のデータセットのカタログで扱う
+- カードには、詳しい数値を写さない。結論・状況と、参照先の文書を書く (数値は、確かめられた代表値だけ)
+- 低温時の回生制限とハイドロプレーニングは、項目だけで中身は「未記入」。推測で埋めない
+
+**指標 (`metrics/static_stage2.json`、推定は文字数から):**
+
+| 指標 | 変更前 | 段階 2 の後 |
+|---|---|---|
+| CLAUDE.md | 1,580 字・約 760 トークン | 2,358 字・約 1,100 トークン |
+| 毎回読み込まれる文脈 | 約 1,400 トークン | 約 1,740 トークン (+340。段階 5 で memory を減らす) |
+| 索引から参照される文書の割合 | 索引なし | 100% (60 / 60) |
+| 現象カード | 0 | 7 (うち 2 枚は項目だけ) |
+
+**確認:** `tests/test_docs_index.py` 3 件が通った。

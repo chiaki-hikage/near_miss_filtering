@@ -98,11 +98,23 @@ def cmd_static(a) -> dict:
         "memory": {"files": len(mem_files), "chars": sum(len(p.read_text(encoding="utf-8")) for p in mem_files)},
         "docs": {"files": len(docs), "chars": sum(len(p.read_text(encoding="utf-8")) for p in docs),
                  "top_level_prefixes": dict(prefix.most_common())},
-        "phenomenon_cards": len(list((ROOT / "docs/phenomena").glob("*.md"))) if (ROOT / "docs/phenomena").exists() else 0,
+        "phenomenon_cards": len([p for p in (ROOT / "docs/phenomena").glob("*.md") if p.name not in ("README.md", "TEMPLATE.md")])
+        if (ROOT / "docs/phenomena").exists() else 0,
+        "docs_indexed_ratio": docs_indexed_ratio(),
         "code": {"py_files": len(py), "py_lines": sum(p.read_text(encoding="utf-8", errors="replace").count("\n") for p in py)},
         "duplication": dup,
         "settings": settings_summary(),
     }
+
+
+def docs_indexed_ratio() -> float | None:
+    """docs/ 直下の文書のうち、現象の索引 (docs/phenomena/README.md) に名前が載っている割合。"""
+    idx = ROOT / "docs/phenomena/README.md"
+    docs = {p.stem for p in (ROOT / "docs").glob("*.md")}
+    if not idx.exists() or not docs:
+        return None
+    names = set(re.findall(r"`([A-Za-z0-9_]+)`", idx.read_text(encoding="utf-8")))
+    return round(len(docs & names) / len(docs), 3)
 
 
 def settings_summary() -> dict:
