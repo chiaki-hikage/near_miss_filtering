@@ -45,7 +45,7 @@
 | 2026-11-12〜13 | ZOD の候補 14 件と気象観測 | 支持 3 (うち 2 件は同じ事象)・反証 6・不明 5 | `docs/zod_full_weather.md` |
 
 ## 8. 既知の落とし穴
-- Civic の gyro_bias は走行中に残差が増える (30 分で 0.1 → 1.66 deg/s)
+- Civic の gyro_bias は走行中に残差が増える (30 分で 0.1 → 1.66 deg/s)。補正は、走行中の (gz − global_pose の速度の方位の変化率) の中央値で行う。停車中の平均との相関 0.982、差 0.034 deg/s (memory から移した。2026-11-26。`out/crosswind/civic_signal_check/`)
 - 旧 `grid_20hz.csv.gz` は時刻が丸められていた (`civic_v2/` で作り直した。結論は変わらない)
 - ZOD の外乱の候補の時刻の定義を直したことがある (`docs/zod_event_time_fix.md`)
 

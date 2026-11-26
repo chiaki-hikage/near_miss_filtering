@@ -1,0 +1,16 @@
+- [日本語で回答](answer-in-japanese.md) — 報告・説明は途中経過も含めて日本語で
+- [Toyota 系スリップ信号の横展開](toyota-slip-flag-expansion.md) — 4 車種で借用ビットの妥当性を確認済み。判定基準の注意点
+- [0x024 の始動直後の飽和値](toyota-kinematics-startup-rail.md) — Prius/Corolla の一部でルート先頭に ax=-14.68 の無効値
+- [Highlander の slip_warn=7](highlander-slip-warn-7.md) — 故障ではなく始動時ランプ試験。車種で意味が違う
+- [L1 軽量フィルタ](l1-lightweight-filter.md) — 生 CAN だけの足切り。固定3条件と通過率。採用条件は未決
+- [スリップ事象の等級](slip-grading.md) — multi/high/activation/physics。系統で数える理由
+- [Civic のジャイロのずれ](civic-gyro-bias-drift.md) — gyro_bias では補正しきれず走行中にドリフト。符号確認の結果
+- [横風候補の探索](crosswind-candidate-search.md) — 最有力 Civic 07-10、次点 RAV4 11-11。勾配の切り分け式
+- [comma1M localizer の列](comma1m-localizer-columns.md) — 姿勢・角速度・加速度をデータで確認。横風候補は 0 件
+- [データ取得の正当性](dataset-download-legitimacy.md) — 取得前に公式配布元・条件を確認。無理にアクセスしない
+- [目標と報告の管理](project-goals-and-reporting.md) — 目標は shared/C&A_FY26_2H.txt。roadmap・引き継ぎ・週次報告の仕組みあり
+- [週次スライドの方針](weekly-slides-policy.md) — 時期はユーザーが指定。構成案の合意が先。5〜7 枚・1 枚 1 メッセージ。4:3・Yu Gothic UI・ブルー系が共通
+- [PhysicalAI-AV の構成](physical-ai-av-dataset.md) — Ego Motion は anchor frame の推定値。CAN・舵角・位置・日付なし。トークン名 physical_ai_av
+- [ZOD の扱いと CLI の癖](zod-dataset.md) — Dropbox リンクは Claude が扱わない。CLI 0.8.0 の癖、信号の置き場所
+- [TartanDrive 2.0 の信号](tartandrive2-dataset.md) — racepak のヘッダ時刻が +1 s/0 で切り替わる (補正可)。前輪ストロークなし。controls の throttle/brake は中身が逆。舵角は指令値
+- [ブレーキフェードのデータセット](brake-fade-datasets.md) — GR Cup は規約でハッカソン限り・NCST は CC0・RAV4 0x224・PDR は BrakePos だけ・映像付き候補は Udacity CH2_002

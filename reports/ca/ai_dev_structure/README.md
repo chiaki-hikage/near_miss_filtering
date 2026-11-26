@@ -15,7 +15,7 @@ C&A 目標 2 (生成 AI 活用による開発・業務生産性向上) の改善
 | 2 | 文書の整理 | CLAUDE.md、現象カード、`docs/phenomena/README.md` (索引) | 済 (§4.3) |
 | 3 | Subagent・Skill | `.claude/agents/` 3 つ、`.claude/skills/` 4 つ | 済 (§4.4) |
 | 4 | カタログ・共通部品 | `configs/datasets/catalog.yaml`、`src/near_miss/common/` | 済 (§4.5) |
-| 5 | memory・引き継ぎ | memory の事実を docs へ移す、`claude-progress.md` を短くする | |
+| 5 | memory・引き継ぎ | memory の事実を docs へ移す、`claude-progress.md` を短くする | 済 (§4.6) |
 | 6 | 実践 | 低温時の回生制限で工程 1〜3 を通す | |
 
 ## 2. ベースライン (変更前、2026-11-26)
@@ -240,3 +240,34 @@ Google Drive のコネクタは認証されておらず、使えない状態 (�
 - **commaCarSegments と comma1M の利用条件が、どの文書にも書かれていない。** カタログでは「要確認」(ask) にした。どちらも、すでに解析に使っている
 - 低温時の回生制限に要る信号 (回生・電池の温度・外気温) は、手元のどのデータセットでも確かめていない (すべて `?` か `x`)。段階 6 の出発点
 - カタログを作る途中で、文書に根拠の無い値を 2 つ書いてしまった (ZOD の走行の数と、舵角の o)。書いた後の見直しで気づき、消した。カタログの値には、文書の根拠が要る
+
+### 4.6 段階 5: memory・引き継ぎの整理 (2026-11-26)
+
+**変更 (ユーザー合意済み):**
+- memory: 変更前の 17 ファイルを `memory_before/` に写した (git で戻せる)
+  - 事実の memory 12 件の特徴的な値 (信号の ID・数値・ファイル名など) が、リポジトリの文書にあるかを機械的に確かめた。文書に無かったのは 2 つの値だけで、現象カードに移した (`slip.md` §7 の 0.792、`crosswind.md` §8 の 0.982)
+  - 索引の `MEMORY.md` を、好みと指示の 4 件と、事実の置き場所の案内 1 行にした
+  - **事実の memory 12 件のファイルは残っている。** Sandbox が `~/.claude/projects/` への書き込みを止めるため、Claude からは消せない。索引から外したので、毎回は読み込まれない。消すときは、ユーザーが自分の端末で次を流す:
+
+```bash
+cd ~/.claude/projects/-Users-hikage-work-near-miss-filtering/memory && rm brake-fade-datasets.md civic-gyro-bias-drift.md comma1m-localizer-columns.md crosswind-candidate-search.md highlander-slip-warn-7.md l1-lightweight-filter.md physical-ai-av-dataset.md slip-grading.md tartandrive2-dataset.md toyota-kinematics-startup-rail.md toyota-slip-flag-expansion.md zod-dataset.md
+```
+
+- `claude-progress.md`: 終わった行 (フェードの動画・スライドなど) を消した。「未コミット」の古い記載を直した。「守ること」と「セッションの終わりに」は消した (`CLAUDE.md` と skill `run-record` に移したため)。判断待ちは全部残し、今回の分 (7 項目) を足した。7,665 字 → 約 3,900 字
+- `docs/roadmap.md` のテーマ H に、この取り組みを 1 行足した
+
+### 4.7 段階 0〜5 の静的な指標のまとめ (推定は文字数から)
+
+| 段階 | 毎回読み込まれる文脈 | うち MEMORY.md | セッションの開始時に読む文書 | 合計 | 現象カード | 索引の網羅 |
+|---|---|---|---|---|---|---|
+| 変更前 | 1,404 | 572 | 4,436 | 5,840 | 0 | 索引なし |
+| 段階 1 (Sandbox) | 1,404 | 572 | 4,436 | 5,840 | 0 | 索引なし |
+| 段階 2 (文書) | 1,744 | 572 | 4,436 | 6,180 | 7 | 100% |
+| 段階 3 (Agent・Skill) | 2,248 | 572 | 4,436 | 6,684 | 7 | 100% |
+| 段階 4 (カタログ・部品) | 2,248 | 572 | 4,436 | 6,684 | 7 | 100% |
+| 段階 5 (memory・引き継ぎ) | 1,882 | 206 | 2,458 | **4,340 (−26%)** | 7 | 100% |
+
+単位はトークン (推定)。
+
+- この表に入っていないもの: MCP 2 つの道具の定義とサーバーの説明が減った分 (Claude Docs のサーバーの説明だけで約 2,000 字)。Skill・Agent の本文は、呼んだときだけ読み込まれる
+- セッションの開始時の読み込みは、CLAUDE.md の指示 (`claude-progress.md` を読む) による。`docs/roadmap.md` は、読むときだけ読む

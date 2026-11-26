@@ -7,7 +7,7 @@ C&A (FY26 2H) の目標のうち、このリポジトリが受け持つテーマ
 - 状況の値: 未着手 / 調査中 / 進行中 / 結論あり (区切り) / 保留
 - マイルストーンの期限は、決まっていないものは「未設定」と書く (推測で日付を入れない)
 
-最終更新: 2026-11-24 (2026-W48)
+最終更新: 2026-11-26 (2026-W48)
 
 ## 1. C&A の目標との対応
 
@@ -29,7 +29,7 @@ C&A (FY26 2H) の目標のうち、このリポジトリが受け持つテーマ
 | E | 段差・くぼみによる異常振動 | 1-(2) | 進行中 | 振動イベント 1,037 件、地点 498。物理整合性の評価と報告用の図 (2026-10-27〜11-09)。オフロード (TartanDrive 2.0) で候補 124 件・挙動の変化を伴う 22 件、週次スライド 2 枚 (2026-W48) | 未設定 | `docs/vibration_near_miss_candidates.md`、`docs/vibration_physics_validation.md`、`docs/vibration_poc_final_summary.md`、`docs/offroad_tartandrive2_candidates.md` |
 | F | 突風・横風による走行不安定 | 1-(2) | 進行中 | ZOD を採用し、全 177 走行でヨー残差の候補 14 件を気象観測 (DWD・SMHI) と照合。「支持」3 件 (うち 2 件は同じ連続事象)・反証 6・不明 5。横風が原因と確定した事象は無い。前方映像で 6 件を確認 (2026-11-12〜13) | 他の要因 (路面の勾配・操舵のゼロ点・周辺車両) との識別 (未設定) | `docs/zod_full_screening.md`、`docs/zod_full_weather.md`、`out/zod/front_video_review/review.md`、`reports/weekly/2026-W46/crosswind_outline.yaml` |
 | G | ブレーキフェード | 1-(2) | 調査中 | データセットを選定 (温度と効き: NCST、映像付きの走行場面: Udacity CH2_002・comma2k19)。NCST の台上試験で 130 ℃ 以上の効きが約 2 割低い傾向 (車速と未分離、フェードは未確認)。路上は Cajon Pass と推定した下り 2 本で最高 159 ℃。乗用車の映像付きの下り (Udacity) は熱負荷が低い (2026-11-18〜19) | 熱負荷の高い映像付きデータの確保 (PDR の許諾・自前の計測、未設定) | `docs/brake_fade_feasibility.md`、`docs/udacity_hmb_brake.md`、`docs/brake_fade_datasets_round2.md`、`reports/weekly/2026-W47/brake_fade_outline.yaml` |
-| H | AI 駆動開発の事例・ノウハウ | 2 | 進行中 | 事例の記録を始めた (2026-11-11) | 未設定 | `reports/ca/` |
+| H | AI 駆動開発の事例・ノウハウ | 2 | 進行中 | 事例の記録を始めた (2026-11-11)。Agent・Skill・Sandbox・Permissions の構成の見直しを、施策ごとのコミットと効果の測定つきで実施中 (2026-11-26、ブランチ `chore/ai-dev-structure`。`reports/ca/ai_dev_structure/`) | 未設定 | `reports/ca/` |
 | — | 実験・報告の管理 | (共通) | 進行中 | 構成文書、実験索引、週次報告の仕組みを整備し、main に統合 (2026-11-11)。週次スライドの作り方を skill にした | 週次スライドの skill を使いながら直す (未設定) | `docs/project_structure.md`、`experiments/README.md`、`reports/README.md`、`.claude/skills/weekly-slides/SKILL.md` |
 
 ## 3. 保留・判断待ち
