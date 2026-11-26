@@ -37,3 +37,7 @@ shared/msdm.tar
 # 週次報告の PPT は当面 git 管理外。構成案 (outline.yaml) と生成スクリプトから作り直せる
 # (reports/README.md)
 reports/weekly/*/*.pptx
+
+# uv のキャッシュ (Claude Code の Sandbox 内では ~/.cache/uv に書けないため、プロジェクトの中に置く)
+.uv-cache/
+.mplconfig/

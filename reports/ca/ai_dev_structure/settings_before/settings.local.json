@@ -1,0 +1,49 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "failIfUnavailable": true,
+    "filesystem": {
+      "denyRead": [
+        "~/.ssh",
+        "~/.aws"
+      ],
+      "denyWrite": [
+        "./raw_data",
+        "./archive"
+      ]
+    },
+    "network": {
+      "allowedDomains": [
+        "github.com",
+        "raw.githubusercontent.com",
+        "huggingface.co",
+        "pypi.org",
+        "files.pythonhosted.org"
+      ]
+    }
+  },
+  "permissions": {
+    "allow": [
+      "Bash(ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets,codec_name,width,height,r_frame_rate -of csv=p=0 __TRACKED_VAR__/video.hevc)",
+      "Bash(ls configs/vehicles; grep -n \"address\\\\|name:\\\\|0x\" configs/vehicles/*rav4*2k19* configs/vehicles/*.yaml 2>/dev/null | head -50; find . ~/.cache -name \"*.dbc\" 2>/dev/null | grep -i toyota | head)",
+      "Read(//Users/hikage/.cache/**)",
+      "Bash(uv run *)",
+      "Bash(codex --version)",
+      "Bash(codex exec *)",
+      "Bash(codex login *)",
+      "Bash(mkdir -p out/vibration/road_review && cp /private/tmp/claude-501/-Users-hikage-work-near-miss-filtering/34e33346-227d-446c-a6a7-3a98c80afe76/scratchpad/frames/*_seg*.png out/vibration/road_review/ && ls out/vibration/road_review)"
+    ],
+    "ask": [
+      "Bash(git push *)"
+    ],
+    "deny": [
+      "Read(//~/.ssh/**)",
+      "Read(//~/.aws/**)"
+    ],
+    "additionalDirectories": [
+      "/private/tmp/claude-501/-Users-hikage-work-near-miss-filtering/34e33346-227d-446c-a6a7-3a98c80afe76/scratchpad/frames"
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(awk -F, 'NR==1||/length/' out/vibration/fullcar/sensitivity_road.csv)",
+      "Bash(awk -F, 'NR>1{print $1, $3}' out/vibration/fullcar/sensitivity_road.csv)",
+      "Bash(awk -F, '$1==\"length_m\" && \\($3==\"1.2\"||$3==\"2.0\"\\) && \\($5==\"A\"||$5==\"C\"||$5==\"D\"\\)' out/vibration/fullcar/sensitivity_road.csv)",
+      "Bash(python3 -c ' *)",
+      "Bash(python3 -c \"import opendbc,os;print\\(os.path.dirname\\(opendbc.__file__\\)\\)\")",
+      "Bash(python3 - /private/tmp/claude-501/-Users-hikage-work-near-miss-filtering/34e33346-227d-446c-a6a7-3a98c80afe76/scratchpad/survey/c1m_cols.py)",
+      "Bash(cat)",
+      "Bash(python3 -)",
+      "Bash(fc-list :lang=ja family)",
+      "Bash(node -e \"require\\('pptxgenjs'\\); console.log\\('pptxgenjs ok'\\)\")"
+    ]
+  },
+  "enabledPlugins": {
+    "codex@openai-codex": true
+  },
+  "extraKnownMarketplaces": {
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "openai/codex-plugin-cc"
+      }
+    },
+    "yomiyasu": {
+      "source": {
+        "source": "github",
+        "repo": "nanaism/yomiyasu"
+      }
+    }
+  },
+  "theme": "dark"
+}

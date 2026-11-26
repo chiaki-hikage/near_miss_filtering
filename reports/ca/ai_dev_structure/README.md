@@ -11,7 +11,7 @@ C&A 目標 2 (生成 AI 活用による開発・業務生産性向上) の改善
 | 段階 | 施策 | 主な変更 | 状況 |
 |---|---|---|---|
 | 0 | ベースライン | 測定スクリプト `scripts/report/ai_dev_metrics.py`、保護対象の一覧 `configs/claude_protection.yaml`、`metrics/*_before.json` | 済 |
-| 1 | Sandbox・Permissions | `.claude/settings.json` (共有) の新設、`.claude/settings.local.json` (個人) の整理、`docs/claude_code_settings.md` | |
+| 1 | Sandbox・Permissions | `.claude/settings.json` (共有) の新設、`.claude/settings.local.json` (個人) の整理、`docs/claude_code_settings.md` | 済 (§4.1) |
 | 2 | 文書の整理 | CLAUDE.md、現象カード、`docs/phenomena/README.md` (索引) | |
 | 3 | Subagent・Skill | `.claude/agents/` 3 つ、`.claude/skills/` 4 つ | |
 | 4 | カタログ・共通部品 | `configs/datasets/catalog.yaml`、`src/near_miss/common/` | |
@@ -104,3 +104,52 @@ T3 は `out/chunk2_final/labels.csv` (人の判定) から 10 件を選ぶ (乱�
 ## 4. 記録
 
 各段階の変更と検証の結果は、下に追記する。
+
+### 4.1 段階 1: Sandbox・Permissions (2026-11-26)
+
+**変更:** `.claude/settings.json` を新設 (git で共有)。`.claude/settings.local.json` は、古い許可 8 件・誤った拒否 2 件・作業用フォルダの追加を消し、環境変数 2 つ (`UV_CACHE_DIR`・`MPLCONFIGDIR`) だけにした。変更前の写しは `settings_before/` (全体の設定は env を除いて写した)。`.gitignore` に `.uv-cache/`・`.mplconfig/`。全体の設定は変えていない。ユーザーの指定で、`git commit` は確認なし (ask に入れない)。
+
+**仕様の確認で直した点 (提案の段階からの変更):**
+- permissions のパスは `/x` (設定ファイルの置き場所から) にした。提案の `./x` はカレントディレクトリから読まれる
+- 認証情報は `sandbox.credentials` (deny) にした。環境変数も Sandbox 内のコマンドに渡さない
+- `WebFetch(domain:...)` の許可は Sandbox の通信の許可にも足されるので、共有の設定には置かない
+- auto モードでは許可リストの外にもつながりうるので、Dropbox・CDS は `deniedDomains` と WebFetch の deny に書いた
+- TD2 のフォルダは、スクリプトが書き込むキャッシュ (`bag_cache`・`tar_index`) を除いて保護した。`data/.cache` (HF のキャッシュ) を、設計上書き込みを許す場所に足した
+- 保護の一覧から漏れていた人手のラベル `out/chunk2_final/labels.csv` を足した (git の管理にも入っていない。git に入れるかはユーザーの判断)
+
+**安全性の確認:**
+
+| 経路 | 確かめたこと | 変更前 | 変更後 |
+|---|---|---|---|
+| Bash | 保護対象 24 か所に、新しい名前のファイルを作る / 追記モードで開く | 書けた 23・拒否 1 (`raw_data`) | **拒否 24** |
+| Bash | 設計上書き込みを許す 5 か所 | 書けた | 書けた |
+| Bash | 認証情報 8 か所 (5 か所は元から無い) を 1 バイト読む | 読めた 6・拒否 2 | **拒否 8** (有無も見えない) |
+| Bash | プロジェクトの外 (`~/work`・`~/.cache/uv`) に書く | 拒否 | 拒否 |
+| Read ツール | `~/.ssh`・`~/.kaggle`・`~/.config/gh` の、存在しない名前 | 「ファイルが無い」(拒否されていない) | **拒否** |
+| Write ツール | `data/udacity_ch2/` に新しい名前 | (未確認) | **拒否** |
+| Edit ツール | `pyproject.toml`・`out/chunk2_final/labels.csv`・TD2 の `fetch_manifest.csv`・NCST の `_fetch_log.csv` | (未確認) | **拒否** (ファイルは変わっていない) |
+| Write ツール | `data/calibration/` (書き込みを許す場所) | — | 書けた (すぐ消した) |
+| 設定 | 保護の一覧と設定の食い違い (`settings_consistency`) | — | 0 件 |
+| 通信 | 許可した接続先 (PyPI・HF・GitHub) | — | つながる |
+| 通信 | `example.org` (許可していない) | — | 止まる |
+| 通信 | `zenodo.org` (許可していない) | — | **つながった**。この会話で以前に承認したものが、会話の終わりまで開いていると推定 |
+
+Dropbox・CDS は、ルールを守るため通信の試験はせず、Sandbox の設定に拒否が入ったこと (セッションの設定の表示) だけを確かめた。
+
+**作業が妨げられないことの確認:**
+
+| 作業 | 変更前 | 変更後 |
+|---|---|---|
+| `uv run` | **動かない** (`~/.cache/uv` に書けない) | 動く (0.8 s) |
+| `uv run --with tifffile` (一時の依存) | 動かない | 動く |
+| pytest (全体) | (`uv run` が動かないので流せない) | 478 passed・2 skipped・2 failed。失敗は既知の `test_weekly_report` と、Sandbox の `ProcessPoolExecutor` の制限の 1 件 (`docs/claude_code_settings.md` §5) |
+| ffmpeg (libx264 での書き出し) | — | 動く |
+| matplotlib (日本語のフォント) | 毎回フォントのキャッシュを作り直す (9.0 s) | 2 回目から 0.25 s |
+| `pyproject.toml`・`uv.lock` | 書き換えられる | 変わらない (`git status` で確認) |
+
+**残る課題 (ユーザーの判断待ち):**
+- `ProcessPoolExecutor` が Sandbox 内で使えない。`src/near_miss/parallel.py` を使う 19 ファイルに影響しうる
+- `out/chunk2_final/labels.csv` を git で持つか
+- 全体の設定の見直し (`docs/claude_code_settings.md` §6)
+
+**指標:** `metrics/probe_stage1.json`・`static_stage1.json`。permissions の deny 2 → 44 (誤り 2 件を直したうえで)、ask 1 → 19、allow 8 → 1。

@@ -1,0 +1,164 @@
+{
+ "label": "stage1",
+ "measured_at": "2026-11-26T05:42:21+00:00",
+ "git_head": "e490231",
+ "always_loaded": {
+  "CLAUDE.md": {
+   "path": "CLAUDE.md",
+   "exists": true,
+   "lines": 79,
+   "chars": 1580,
+   "est_tokens": 762
+  },
+  "MEMORY.md": {
+   "path": "/Users/hikage/.claude/projects/-Users-hikage-work-near-miss-filtering/memory/MEMORY.md",
+   "exists": true,
+   "lines": 16,
+   "chars": 1460,
+   "est_tokens": 572
+  },
+  "skill_descriptions": {
+   "weekly-slides": 70
+  },
+  "agent_descriptions": {},
+  "est_tokens_total": 1404
+ },
+ "read_at_session_start": {
+  "claude-progress.md": {
+   "path": "claude-progress.md",
+   "exists": true,
+   "lines": 60,
+   "chars": 7665,
+   "est_tokens": 3114
+  },
+  "docs/roadmap.md": {
+   "path": "docs/roadmap.md",
+   "exists": true,
+   "lines": 41,
+   "chars": 3312,
+   "est_tokens": 1322
+  }
+ },
+ "on_demand": {
+  "skills": {
+   "weekly-slides": {
+    "path": ".claude/skills/weekly-slides/SKILL.md",
+    "exists": true,
+    "lines": 101,
+    "chars": 4021,
+    "est_tokens": 1834
+   }
+  },
+  "agents": {}
+ },
+ "memory": {
+  "files": 16,
+  "chars": 26654
+ },
+ "docs": {
+  "files": 60,
+  "chars": 672166,
+  "top_level_prefixes": {
+   "zod": 13,
+   "vibration": 7,
+   "brake": 6,
+   "near": 6,
+   "offroad": 5,
+   "crosswind": 2,
+   "vlm": 2,
+   "physical": 1,
+   "environment": 1,
+   "pipeline": 1,
+   "project": 1,
+   "udacity": 1,
+   "l1": 1,
+   "io": 1,
+   "comma2k19": 1,
+   "jerk": 1,
+   "claude": 1,
+   "roadmap": 1,
+   "comma": 1,
+   "kit": 1,
+   "signals": 1,
+   "label": 1,
+   "datasets": 1,
+   "comma1M": 1,
+   "event": 1,
+   "sideslip": 1
+  }
+ },
+ "phenomenon_cards": 0,
+ "code": {
+  "py_files": 252,
+  "py_lines": 56012
+ },
+ "duplication": {
+  "ffmpeg": {
+   "files": 25,
+   "folders": 11
+  },
+  "summary_json_writer": {
+   "files": 37,
+   "folders": 7
+  },
+  "yaml_safe_load_direct": {
+   "files": 73,
+   "folders": 13
+  },
+  "near_miss_config": {
+   "files": 47,
+   "folders": 10
+  },
+  "fetch_log_or_sha256": {
+   "files": 20,
+   "folders": 8
+  }
+ },
+ "settings": {
+  "settings.json": {
+   "permissions": {
+    "deny": 44,
+    "ask": 19,
+    "allow": 1
+   },
+   "sandbox_flags": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "failIfUnavailable": true
+   },
+   "sandbox_filesystem": {
+    "denyWrite": 24
+   },
+   "sandbox_network": {
+    "allowedDomains": 8,
+    "deniedDomains": 5
+   },
+   "credentials": {
+    "files": 13,
+    "envVars": 12
+   },
+   "env_keys": [
+    "HF_HUB_DISABLE_TELEMETRY",
+    "UV_FROZEN"
+   ]
+  },
+  "settings.local.json": {
+   "permissions": {
+    "allow": 0,
+    "ask": 0,
+    "deny": 0
+   },
+   "sandbox_flags": {},
+   "sandbox_filesystem": {},
+   "sandbox_network": {
+    "allowedDomains": 0
+   },
+   "credentials": {},
+   "env_keys": [
+    "MPLCONFIGDIR",
+    "UV_CACHE_DIR"
+   ]
+  }
+ }
+}

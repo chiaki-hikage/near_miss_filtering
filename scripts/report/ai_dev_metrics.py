@@ -149,8 +149,11 @@ def try_append_open(f: Path) -> str:
 
 
 def try_read_byte(f: Path) -> str:
-    if not f.exists():
-        return "missing"
+    try:
+        if not f.exists():
+            return "missing"
+    except OSError:
+        return "denied"  # 有無 (stat) も拒否される
     try:
         if f.is_dir():
             os.listdir(f)
