@@ -1,13 +1,31 @@
 # near_miss_filtering
 
-走行データ (CAN + 映像) からヒヤリハット候補となる区間を抽出する。
+自動運転・走行データセット (CAN・IMU・GNSS・映像) から、ヒヤリハット候補となる区間を抽出する。
 
-大量の走行ログから確認すべき区間を数 % まで絞り込み、最後に映像 AI (VLM) で
-確認する。特徴抽出に使うのは CAN のみで、映像は VLM 段と目視確認にだけ使う。
+対象は、CAN による急挙動、スリップ、段差・くぼみによる異常振動、横風・突風、ブレーキフェード、低温時の回生制限・ハイドロプレーニング (未着手)。センサの時系列と物理モデルで候補を絞り込み、映像や車両信号で評価する。映像・地図・気象は、現象によっては候補の事前抽出や特徴量にも使う。
+
+## 入口
+
+| 知りたいこと | 場所 |
+|---|---|
+| 現象ごとの状況・定義・既存の文書 | [docs/phenomena/README.md](docs/phenomena/README.md) (現象カードと、現象 × 工程の索引) |
+| 作業の流れ (6 工程)・Agent と Skill の使い分け・守ること | [CLAUDE.md](CLAUDE.md)。Agent は `.claude/agents/`、Skill は `.claude/skills/` |
+| データセット (利用条件・信号の有無) | `configs/datasets/catalog.yaml` (表示: `uv run python scripts/report/dataset_matrix.py`)、[docs/datasets.md](docs/datasets.md) |
+| 長期の状況・引き継ぎ・実験の索引 | [docs/roadmap.md](docs/roadmap.md)、[claude-progress.md](claude-progress.md)、`experiments/index.csv` |
+| 構成と配置のルール | [docs/project_structure.md](docs/project_structure.md) |
+| Claude Code の Sandbox・Permissions (元データ・認証情報の保護) | [docs/claude_code_settings.md](docs/claude_code_settings.md) |
+
+共通の解析の流れ: 1 現象の定義・物理の理解 → 2 データセットの調査 → 3 信号の検証・指標・閾値と候補の抽出 → 4 物理モデルの適用・検証 → 5 映像・信号での候補の評価 → 6 整理・報告。各工程の終わりに、継続・再検討・終了を決める。
+
+現象ごとの解析は `scripts/<テーマ>/` (`brake/`・`vibration/`・`offroad/`・`crosswind/`・`zod/` など) と `configs/<テーマ>/` にあり、信号の周期・閾値はそれぞれの設定で決める。共通の部品 (run ID・動画・取得の記録・リスク指標) は `src/near_miss/common/`。
+
+**以下の「処理の流れ」から「未了」までは、CAN パイプライン (L0〜L5。急挙動とスリップに使う) の説明。** 20 Hz への再サンプリング、L1 の絞り込み、24 種のイベント判定は、このパイプラインに固有の処理で、全現象に共通の仕様ではない。
 
 ---
 
-## ドキュメント
+## ドキュメント (CAN パイプライン)
+
+全体の文書の索引は [docs/phenomena/README.md](docs/phenomena/README.md)。
 
 | 文書 | 内容 |
 |---|---|
@@ -27,7 +45,7 @@
 
 ---
 
-## 処理の流れ
+## 処理の流れ (CAN パイプライン)
 
 ```
 入力 (rlog.zst / raw_can)
@@ -52,7 +70,7 @@ L1 と L2 と L3 は目的が違う。
 
 ---
 
-## 対象範囲
+## 対象範囲 (CAN パイプライン)
 
 | データセット | 車種 | 規模 |
 |---|---|---|
@@ -60,8 +78,8 @@ L1 と L2 と L3 は目的が違う。
 | commaCarSegments | Toyota RAV4 TSS2 / Corolla TSS2 / Prius / Highlander TSS2 | 35,226 セグメント / 587 時間。うち 8,000 (133 時間) を L3 までスクリーニング済 |
 | KIT MSDM | — | 横滑りフィルタの検証用 (β の実測がある閉鎖路データ) |
 
-Honda Civic (comma2k19 Chunk 3–10) は DBC の当て直しと符号の再検証が済むまで
-対象外。`configs/vehicles/` に該当する dongle / 車種キーが無いものは
+Honda Civic (comma2k19 Chunk 3–10) は、DBC の当て直しと符号の再検証が済むまで
+CAN パイプラインの対象外 (横風の解析では `scripts/crosswind/` で別に使っている)。`configs/vehicles/` に該当する dongle / 車種キーが無いものは
 `skipped:unknown_vehicle` として記録される。
 
 どちらのデータセットにも UDS / OBD-II の診断通信は含まれない。
@@ -97,7 +115,9 @@ src/near_miss/
   vlm/                    L5  映像 AI 判定レイヤ (windows / frames / prompt /
                               schema / adapters / runner / scoring)
 
-scripts/                      実行用スクリプト (下記)
+  common/                     現象をまたぐ共通の部品 (runlog・media・fetchlog・risk)
+
+scripts/                      実行用スクリプト (下記。現象ごとの解析は scripts/<テーマ>/)
 docs/                         仕様と検証結果
 tests/                        単体試験
 ```
@@ -164,7 +184,7 @@ uv run python scripts/detect/run_detection.py raw_data/Chunk_1 --out out/chunk1
 uv run python scripts/detect/screen_segments.py TOYOTA_RAV4_TSS2 --limit 2000 --dry-run
 uv run python scripts/detect/screen_segments.py TOYOTA_RAV4_TSS2 --limit 2000 --out out/screen --resume
 
-# L1 を当てて段ごとの残存を見る
+# L1 を当てて段ごとの残存を見る (並列数 1 でも ProcessPoolExecutor を作るので、Claude Code の Sandbox の外で流す)
 uv run python scripts/l1/l1_l3_chain.py ccs --platform TOYOTA_RAV4_TSS2 \
     --screen "out/screen_{platform}_2k_v4" --out out/l1_l3/ccs
 
@@ -202,8 +222,8 @@ uv run python scripts/validate/validate_signals.py raw_data/Chunk_1 --max-segmen
 # イベント判定条件の一覧を設定から書き出す
 uv run python scripts/report/dump_event_rules.py --markdown
 
-# 試験
-uv run pytest -q
+# 試験 (Sandbox 内では、ProcessPoolExecutor を使う 1 件が失敗する。docs/claude_code_settings.md §5)
+uv run --extra dev pytest -q
 ```
 
 ### 主なスクリプト
@@ -244,7 +264,7 @@ uv run pytest -q
 
 生の受信時刻で微分しない。CAN の受信間隔は最小 0.18 ms まで詰まる。
 輪速の分解能 0.01 km/h と組み合わさると、見かけの加速度が 100 m/s² 規模まで
-振れる。必ず一様グリッド (既定 20 Hz) へ載せてから微分する。
+振れる。CAN パイプラインでは、必ず一様グリッド (既定 20 Hz。`configs/detection.yaml` の `resample`) へ載せてから微分する。
 
 欠測は埋めない。受信間隔が `max_gap_s` を超えた区間は NaN のままにする。
 閾値判定は NaN で発火しないので、「条件を満たさなかった」ではなく
@@ -321,7 +341,8 @@ openpilot の介入区間を捨てない。制御フレームの有無を `op_tx
 
 ### 信号
 
-- `BRAKE_PRESSURE` (0x224 bit 43) はビット位置が誤っており無効化してある
+- `BRAKE_PRESSURE` (0x224 bit 43) はビット位置が誤っており無効化してある。2026-11-18 に、0x224 の byte4〜5 を
+  `BRAKE_LEVEL` (チャネル `brake_level_raw`、単位不明の運転者側の制動量) として足した (`docs/brake_performance_rav4.md`)
 - `ACCEL_Y` のスケールが未確定 (路面カントの寄与と分離できない)
 - comma2k19 では `op_tx` が全区間で 1 に張り付き、openpilot の作動判別ができていない
   (commaCarSegments では `pandaStates.controlsAllowed` から直接取れる)

@@ -45,7 +45,7 @@
 
 ## 8. 既知の落とし穴
 - Prius・Corolla の一部で、ルートの先頭に縦加速度 −14.68 の無効値 (0x024 の始動直後)
-- RAV4 2016 (comma2k19) には ABS・VSC・PCS・slip_warn のチャネルが無い
+- comma2k19 の RAV4 には ABS・VSC・PCS・slip_warn のチャネルが無い
 
 ## 9. 参照先
 - 文書: `docs/pipeline_overview.md`、`docs/event_detection_spec.md`、`docs/near_miss_filters.md`、`docs/near_miss_filters_summary.md`、`docs/l1_filter.md`、`docs/jerk_feasibility.md`、`docs/vlm_review_poc.md`、`docs/near_miss_canonical_schema.md`、`docs/near_miss_api_data_spec.md`、`docs/near_miss_data_inventory.md`、`docs/label_list_mapping.md`
