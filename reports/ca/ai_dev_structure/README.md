@@ -13,7 +13,7 @@ C&A 目標 2 (生成 AI 活用による開発・業務生産性向上) の改善
 | 0 | ベースライン | 測定スクリプト `scripts/report/ai_dev_metrics.py`、保護対象の一覧 `configs/claude_protection.yaml`、`metrics/*_before.json` | 済 |
 | 1 | Sandbox・Permissions | `.claude/settings.json` (共有) の新設、`.claude/settings.local.json` (個人) の整理、`docs/claude_code_settings.md` | 済 (§4.1) |
 | 2 | 文書の整理 | CLAUDE.md、現象カード、`docs/phenomena/README.md` (索引) | 済 (§4.3) |
-| 3 | Subagent・Skill | `.claude/agents/` 3 つ、`.claude/skills/` 4 つ | |
+| 3 | Subagent・Skill | `.claude/agents/` 3 つ、`.claude/skills/` 4 つ | 済 (§4.4) |
 | 4 | カタログ・共通部品 | `configs/datasets/catalog.yaml`、`src/near_miss/common/` | |
 | 5 | memory・引き継ぎ | memory の事実を docs へ移す、`claude-progress.md` を短くする | |
 | 6 | 実践 | 低温時の回生制限で工程 1〜3 を通す | |
@@ -195,3 +195,29 @@ Google Drive のコネクタは認証されておらず、使えない状態 (�
 | 現象カード | 0 | 7 (うち 2 枚は項目だけ) |
 
 **確認:** `tests/test_docs_index.py` 3 件が通った。
+
+### 4.4 段階 3: Subagent・Skill (2026-11-26)
+
+**変更:**
+- Subagent: `dataset-scout`・`physics-reviewer`・`evidence-reviewer`。道具は読み取りだけ (Read・Grep・Glob。`dataset-scout` は加えて WebSearch・WebFetch)。Bash と編集の道具は渡していない (ユーザーの方針)。書き込みは主会話が行う
+- Skill: `phenomenon-define` (工程 1)、`signal-verify` (工程 3 の前半)、`candidate-screen` (工程 3。リスク指標を含む)、`run-record` (工程 6 とセッションの終わり)。既存の `weekly-slides` は変えていない
+- 試験: Subagent に Bash・編集の道具が無いこと、Skill・Agent の frontmatter の形
+
+**設計で決めたこと:**
+- `dataset-scout` は、利用条件 (企業内の研究で使えるか)、信号の有無に加えて、精度・独立性・現象が収録されている見込み・原因の識別まで評価する (ユーザーの指示)
+- `physics-reviewer` は、設計の確認 (指標・モデルを選ぶ前) と、結果の確認の 2 つの使い方を持つ (ユーザーの指示)
+- `evidence-reviewer` は、人が判定を書いたファイルを読まないように指示した。ただし、これは指示であって、権限での強制ではない (permissions は主会話と共通なので、Subagent だけを止められない)。強制が要るなら、Subagent に限ったフックで Read を止める方法がある (未実施)
+- Skill の本文には、既存の文書の内容を写さず、参照先と、これまでに実際にあった落とし穴の例だけを書いた
+
+**指標 (`metrics/static_stage3.json`、推定は文字数から):**
+
+| 指標 | 段階 2 の後 | 段階 3 の後 |
+|---|---|---|
+| 毎回読み込まれる文脈 (CLAUDE.md・MEMORY.md・Skill と Agent の説明) | 約 1,740 トークン | 約 2,250 トークン (Skill の説明 4 つで +300、Agent の説明 3 つで +210) |
+| 呼んだときだけ読み込まれる本文 | weekly-slides 約 1,830 | Skill 4 つで 470〜660 ずつ、Agent 3 つで 490〜760 ずつ |
+| Agent / Skill | 0 / 1 | 3 / 5 |
+
+**確認:**
+- Skill 4 つは、作った直後にセッションの Skill の一覧に載った (実測)
+- Agent が使えることは、段階 6 で実際に呼んで確かめる
+- 試験 11 件 (`test_claude_settings.py`・`test_docs_index.py`) が通った

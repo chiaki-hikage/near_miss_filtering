@@ -55,3 +55,26 @@ def test_unused_mcp_servers_are_denied():
     """このプロジェクトでは使わない MCP (2026-11-26 にユーザーが決めた)。"""
     deny = set(_settings()["permissions"]["deny"])
     assert {"mcp__claude_ai_Claude_Docs__*", "mcp__easel__*"} <= deny
+
+
+def _frontmatter(p: Path) -> dict:
+    t = p.read_text(encoding="utf-8")
+    assert t.startswith("---\n"), p
+    return yaml.safe_load(t.split("---\n", 2)[1])
+
+
+def test_review_agents_are_read_only():
+    """3 つの Subagent には、当初 Bash と編集の道具を渡さない (2026-11-26 のユーザーの方針)。"""
+    agents = sorted((ROOT / ".claude/agents").glob("*.md"))
+    assert {p.stem for p in agents} >= {"dataset-scout", "physics-reviewer", "evidence-reviewer"}
+    for p in agents:
+        fm = _frontmatter(p)
+        assert fm["name"] == p.stem and fm.get("description")
+        tools = {t.strip() for t in str(fm.get("tools", "")).split(",")}
+        assert tools and tools.isdisjoint({"Bash", "Edit", "Write", "NotebookEdit", "Agent"}), (p.name, tools)
+
+
+def test_skills_have_frontmatter():
+    for p in (ROOT / ".claude/skills").glob("*/SKILL.md"):
+        fm = _frontmatter(p)
+        assert fm["name"] == p.parent.name and fm.get("description"), p
