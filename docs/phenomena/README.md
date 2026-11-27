@@ -40,4 +40,4 @@
 |---|---|
 | データセットの比較 | `datasets` |
 | 出力形式・API 連携 | `near_miss_canonical_schema`、`near_miss_api_data_spec`、`near_miss_api_response_draft`、`near_miss_data_inventory`、`io_spec` |
-| 環境・構成・運用 | `environment`、`project_structure`、`roadmap`、`claude_code_settings` |
+| 環境・構成・運用 | `environment`、`project_structure`、`roadmap`、`claude_code_settings`、`ai_dev_audit` (構成の監査) |

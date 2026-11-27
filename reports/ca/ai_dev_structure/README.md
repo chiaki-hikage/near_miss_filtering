@@ -527,6 +527,8 @@ cd ~/.claude/projects/-Users-hikage-work-near-miss-filtering/memory && rm brake-
 - 集計の JSON: `metrics/eval_S1_N_*.json`・`eval_S2_O_*.json`
 - 評価の仕組みの修正: memory の分離 (`autoMemoryDirectory`)、権限のモードの固定、`collect` が条件を写さないように (§3.4)。限界は §3.7
 - 方針 (ユーザー): Skill・Subagent は、適切な役割分担と設定の下で使う。今後は有無の比較より、設定・ファイル構造・役割分担・情報の伝達・使い方が適切かを見る。S3〜S5 は保留
+- 問題の改善 (77a5f16): dataset-scout の調査の範囲と終わり方・手元の文書の優先・取り直しの禁止、physics-reviewer の「信号の要件の変更」、phenomenon-define の順序と要件の伝達、CLAUDE.md の依頼文の決まり
+- ai-dev-auditor の導入: `.claude/agents/ai-dev-auditor.md` (読み取り専用)、手順と 36 項目は `docs/ai_dev_audit.md`、記録は `audit_log.md`。機械的な集計は既存のスクリプト (`ai_dev_eval_trace.py`・`ai_dev_metrics.py`・`regression_check.py`)。作業の種類ごとに項目を選ぶ
 
 ## 5. 低温時の回生制限の実業務 (S1・S2 の後に始める)
 

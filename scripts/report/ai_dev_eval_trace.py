@@ -3,6 +3,9 @@
     uv run python scripts/report/ai_dev_eval_trace.py --transcript <主会話の jsonl> --worktree <作業ツリー> \
         --out reports/ca/ai_dev_structure/metrics/eval_<S>_trace.json
 
+評価のセッションのほか、ai-dev-auditor の監査 (docs/ai_dev_audit.md) の機械的な集計にも使う。通常の作業のセッションでは
+--worktree を省く (このリポジトリ)。
+
 - タスクの区切り: ユーザーの文の発言 (道具の結果・通知は除く)。Subagent は、起動した時刻のタスクに入れる
 - トークン: 1 つの API の応答 (message.id) が複数の行に分かれて記録されるので、id ごとに各欄の最大を取る
 - 費用: configs/ai_dev/pricing.yaml の API の定価で換算する (推定。Claude Code の利用料とは違う)
@@ -184,6 +187,17 @@ def summarize(evs: list[dict], msgs: list[dict], prices: dict, wt: Path) -> dict
     }
 
 
+def report_chars(rows: list[dict]) -> int:
+    """Subagent が主会話に返した報告の文字数 (最後の hand-back、無ければ最後の文)。"""
+    blocks = [x for r in rows if r.get("type") == "assistant" for x in r["message"].get("content", [])]
+    hand = [x for x in blocks if x.get("type") == "tool_use" and x["name"] == "SubagentHandback"]
+    if hand:
+        inp = hand[-1].get("input") or {}
+        return len(str(inp.get("message", inp)))
+    texts = [x["text"] for x in blocks if x.get("type") == "text" and x.get("text")]
+    return len(texts[-1]) if texts else 0
+
+
 def trace(main: Path, wt: Path, prices: dict) -> dict:
     rows = [r for r in load(main) if r.get("timestamp")]
     starts = [(i, user_text(r)) for i, r in enumerate(rows) if user_text(r)]
@@ -224,6 +238,8 @@ def trace(main: Path, wt: Path, prices: dict) -> dict:
             "main": summarize(evs, msgs, prices, wt),
             "subagents": summarize(s_evs, s_msgs, prices, wt),
             "subagent_detail": [{"id": s["id"], "type": s["type"], "description": s["description"],
+                                 "models": sorted({m["model"] for m in usage_by_message(s["rows"]).values() if m["model"]}),
+                                 "report_chars": report_chars(s["rows"]),
                                  "minutes": round((ts(s["rows"][-1]["timestamp"]) - s["first"]).total_seconds() / 60, 1),
                                  **{k: v for k, v in summarize(tool_events(s["rows"], s["id"]), list(usage_by_message(s["rows"]).values()),
                                                                prices, wt).items() if k != "paths"}}
@@ -248,7 +264,7 @@ def trace(main: Path, wt: Path, prices: dict) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--transcript", type=Path, required=True)
-    ap.add_argument("--worktree", type=Path, required=True)
+    ap.add_argument("--worktree", type=Path, default=ROOT, help="パスを相対で表示する基準 (省略時はこのリポジトリ)")
     ap.add_argument("--pricing", type=Path, default=ROOT / "configs/ai_dev/pricing.yaml")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()

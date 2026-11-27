@@ -16,6 +16,7 @@ description: 解析の結果を out/ に出すとき (新しい run ID・README�
 - `uv run python scripts/report/build_experiment_index.py` を流す。手で書く列は根拠と一緒に書き、根拠が無ければ「未確認」「未判断」のまま
 - 現象カード (`docs/phenomena/<id>.md`) の §7 (検証の記録) と、変わったら §5・§8
 - AI の使い方で分かったこと (うまくいった・止められた・誤った) があれば `reports/ca/cases.md`
+- 新しい現象の工程の区切り、または構成 (CLAUDE.md・設定・Skill・Agent) を変えた後は、`docs/ai_dev_audit.md` の手順で監査する (項目は作業に合わせて選ぶ。結果は `reports/ca/ai_dev_structure/audit_log.md`)
 
 ## セッションの終わり
 1. `git status` で、意図しない変更が無いか確かめる (既存の未コミットの変更を混ぜない)

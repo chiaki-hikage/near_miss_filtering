@@ -21,13 +21,14 @@ CAN・IMU・GNSS などのセンサ時系列と物理モデルから候補を絞
 | 3. 信号の検証、指標・閾値と候補の抽出 | `signal-verify`、`candidate-screen` | — |
 | 4. 物理モデルの適用・検証 | — | `physics-reviewer` |
 | 5. 映像・信号での候補の評価 | — | `evidence-reviewer` (AI の判定。人の評価とは別に持つ) |
-| 6. 結果の整理・報告 | `run-record`、`weekly-slides` | — |
+| 6. 結果の整理・報告 | `run-record`、`weekly-slides` | `ai-dev-auditor` (構成の監査) |
 
 使う・省いてよい:
 * Skill: 新しい現象・データセット・指標を扱うときに使う。既存の解析のやり直し、図・動画の作り直し、文書の小さな修正では省いてよい (記録の `run-record` だけ)
 * `dataset-scout`: カタログ (`configs/datasets/catalog.yaml`) に無いデータセットを候補にするとき。カタログにあり、利用条件を確かめたものを使うときは省く
 * `physics-reviewer`: 指標・モデル・閾値を決める前と、結論を文書や報告に書く前。既存の指標の再計算や、表示だけの変更では省く
 * `evidence-reviewer`: 候補の評価に AI の判定を使うとき。人のレビューだけで足りるとき、動画を作るだけのときは省く
+* `ai-dev-auditor`: 新しい現象の工程 (定義・データセットの調査、候補の抽出) の区切りと、CLAUDE.md・設定・Skill・Agent を変えた後。項目は作業に合わせて選ぶ (手順は `docs/ai_dev_audit.md`)。既存の解析のやり直しでは省く
 
 Subagent に頼むとき:
 * 依頼文に、目的・範囲・終わりの条件と、主会話が調べた・調べている出典を書く。頼んだ範囲を、主会話が並行して調べない
