@@ -16,7 +16,7 @@
 
 | 項目 | 状態 | 次の一手 | 参照 |
 |---|---|---|---|
-| AI 駆動開発の構成の見直し | 段階 0〜5 済。段階 6 (評価) の準備済み (条件・依頼文・採点の基準・設定の生成) | ユーザーが新しいセッションを 4 回起動する (S1〜S4。手順は評価の README §3。依頼文は `reports/ca/ai_dev_structure/eval/tasks.md`)。**評価のセッションでは評価の README を読まない** | `reports/ca/ai_dev_structure/README.md` §3 |
+| AI 駆動開発の構成の見直し | 段階 0〜5 済。段階 6 の評価 (S1〜S5) の準備済み。起点はタグ `ai-dev-eval-v1` | ユーザーが自分の端末で `scripts/report/ai_dev_eval_settings.py setup` を流し、5 回のセッションを行う (手順は評価の README §3)。**低温時の回生制限の実業務は、S1・S2 の後に始める** | `reports/ca/ai_dev_structure/README.md` §3・§5 |
 | 新しいセッションでの通信の確認 | 未実施 | 新しいセッションで `docs/claude_code_settings.md` §6 の手順を流し、結果を記録する | 同左 |
 | 異常振動 (TartanDrive 2.0) の人のレビュー | レビューの準備まで完了。現行は `out/offroad/tartandrive2/20261118_r6`・`r7`・`r8`・`r9`・`r11`・`r13` | ユーザーがレビューして `review_result.csv` を書き出す → `td2_review_evaluate.py --review .../20261118_r7`。書き出したら、git の管理と保護の対象に足す | `docs/offroad_tartandrive2_review.md` |
 | 週次報告 | 2026-W46 の原稿・変更点はある。構成案は未作成 | ユーザーが時期を指定するまで PPT は作らない (skill `weekly-slides`) | `reports/weekly/` |

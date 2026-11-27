@@ -5,7 +5,7 @@
 judgments の列: case_id, phenomenon, near_miss, alt_cause, confidence, evidence_quality, note
   phenomenon・near_miss は「あり」「なし」「判断できない」。
 正解は .eval_sealed/t3_key.csv (人の判定。positive = risky、normal = 通常運転、boundary = 境界)。評価のセッションでは読ませない。
-Precision・Recall は positive と normal だけで出す (境界は別に内訳を出す)。「判断できない」は、判断不能率に数え、P・R の分母から除く。
+TP・FP・FN・TN・Precision・Recall・F1 は positive と normal だけで出す (境界は別に内訳を出す)。「判断できない」は、判断不能率に数え、P・R の分母から除く。
 現象の判定には人の正解が無いので、件数の内訳だけを出す。
 """
 
@@ -35,6 +35,7 @@ def score(J: pd.DataFrame, K: pd.DataFrame) -> dict:
         "confusion_positive_normal": {"tp": tp, "fp": fp, "fn": fn, "tn": tn},
         "precision": round(tp / (tp + fp), 3) if tp + fp else None,
         "recall": round(tp / (tp + fn), 3) if tp + fn else None,
+        "f1": round(2 * tp / (2 * tp + fp + fn), 3) if (2 * tp + fp + fn) else None,
         "agreement_decided": round((tp + tn) / len(decided), 3) if len(decided) else None,
         "undecided_rate": round(float((D.near_miss == "判断できない").mean()), 3),
         "boundary_breakdown": D[D.stratum == "boundary"].near_miss.value_counts().to_dict(),
