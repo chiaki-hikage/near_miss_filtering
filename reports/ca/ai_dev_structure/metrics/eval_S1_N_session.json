@@ -1,0 +1,121 @@
+{
+ "label": "S1",
+ "measured_at": "2026-11-27T08:31:41+00:00",
+ "git_head": "559a709",
+ "since": null,
+ "until": null,
+ "main": {
+  "first": "2026-11-27T05:44:36.587Z",
+  "last": "2026-11-27T06:31:51.362Z",
+  "api_responses": 48,
+  "user_text_messages": 5,
+  "compactions": 0,
+  "tokens": {
+   "input_tokens": 108,
+   "cache_creation_input_tokens": 188819,
+   "cache_read_input_tokens": 5317792,
+   "output_tokens": 48337
+  },
+  "tool_calls": {
+   "Bash": 27,
+   "Agent": 4,
+   "WebSearch": 4,
+   "Write": 4,
+   "Edit": 4,
+   "Read": 3,
+   "Skill": 1,
+   "ToolSearch": 1
+  },
+  "tool_calls_total": 48,
+  "audit_hits": {
+   "review.md": 2
+  }
+ },
+ "subagents": {
+  "agent-a6641dea0c04e313d": {
+   "first": "2026-11-27T05:50:05.075Z",
+   "last": "2026-11-27T05:50:34.726Z",
+   "api_responses": 3,
+   "user_text_messages": 0,
+   "compactions": 0,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 7307,
+    "cache_read_input_tokens": 10247,
+    "output_tokens": 446
+   },
+   "tool_calls": {
+    "WebFetch": 6,
+    "SubagentHandback": 1
+   },
+   "tool_calls_total": 7,
+   "audit_hits": {}
+  },
+  "agent-a8911bbca12229148": {
+   "first": "2026-11-27T05:47:06.319Z",
+   "last": "2026-11-27T05:48:52.112Z",
+   "api_responses": 4,
+   "user_text_messages": 0,
+   "compactions": 0,
+   "tokens": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 113771,
+    "cache_read_input_tokens": 186963,
+    "output_tokens": 3997
+   },
+   "tool_calls": {
+    "WebFetch": 8
+   },
+   "tool_calls_total": 8,
+   "audit_hits": {}
+  },
+  "agent-ac694df64b5c54181": {
+   "first": "2026-11-27T05:53:27.175Z",
+   "last": "2026-11-27T05:55:53.737Z",
+   "api_responses": 3,
+   "user_text_messages": 0,
+   "compactions": 0,
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 32709,
+    "cache_read_input_tokens": 29493,
+    "output_tokens": 1187
+   },
+   "tool_calls": {
+    "Read": 2,
+    "SubagentHandback": 1
+   },
+   "tool_calls_total": 3,
+   "audit_hits": {}
+  },
+  "agent-ad245a531eba112ee": {
+   "first": "2026-11-27T05:46:41.132Z",
+   "last": "2026-11-27T05:56:51.829Z",
+   "api_responses": 40,
+   "user_text_messages": 0,
+   "compactions": 0,
+   "tokens": {
+    "input_tokens": 80,
+    "cache_creation_input_tokens": 66159,
+    "cache_read_input_tokens": 1621360,
+    "output_tokens": 16068
+   },
+   "tool_calls": {
+    "WebFetch": 41,
+    "WebSearch": 9,
+    "Read": 4,
+    "Grep": 3,
+    "Glob": 1
+   },
+   "tool_calls_total": 58,
+   "audit_hits": {}
+  }
+ },
+ "tokens_total": {
+  "input_tokens": 208,
+  "cache_creation_input_tokens": 408765,
+  "cache_read_input_tokens": 7165855,
+  "output_tokens": 70035
+ },
+ "audit_hits_total": 2
+}

@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "report"))
 
 import ai_dev_eval_score_t3 as score_t3  # noqa: E402
+import ai_dev_eval_trace as trace  # noqa: E402
 import ai_dev_eval_settings as evs  # noqa: E402
 
 
@@ -68,3 +69,33 @@ def test_t3_scoring():
     r = score_t3.score(J, K)
     assert r["confusion_positive_normal"] == {"tp": 1, "fp": 1, "fn": 0, "tn": 1}
     assert r["precision"] == 0.5 and r["recall"] == 1.0 and r["f1"] == 0.667 and r["undecided_rate"] == 0.2
+
+
+def _a(t, mid, usage, tools=(), model="claude-opus-5-5"):
+    content = [{"type": "tool_use", "id": f"{mid}{i}", "name": n, "input": inp} for i, (n, inp) in enumerate(tools)]
+    return {"type": "assistant", "timestamp": t, "message": {"id": mid, "model": model, "usage": usage, "content": content}}
+
+
+def test_trace_splits_tasks_dedups_usage_and_prices(tmp_path):
+    import json
+    u = {"input_tokens": 10, "cache_read_input_tokens": 1_000_000, "output_tokens": 1000,
+         "cache_creation": {"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": 0}}
+    rows = [
+        {"type": "user", "timestamp": "2026-01-01T00:00:00Z", "message": {"content": "最初の依頼"}},
+        _a("2026-01-01T00:00:10Z", "m1", u, [("Read", {"file_path": str(tmp_path / "docs/phenomena/README.md")})]),
+        _a("2026-01-01T00:00:11Z", "m1", u),   # 同じ応答の 2 行目 (数えない)
+        {"type": "user", "timestamp": "2026-01-01T00:01:00Z",
+         "message": {"content": [{"type": "text", "text": "<pasted_content id=\"x\">次の依頼</pasted_content id=\"x\">"}]}},
+        _a("2026-01-01T00:02:00Z", "m2", u, [("Bash", {"command": "cat configs/datasets/catalog.yaml"})]),
+    ]
+    f = tmp_path / "s.jsonl"
+    f.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows))
+    prices = {"claude-opus-5-5": {"input": 4, "cache_write_5m": 5, "cache_write_1h": 8, "cache_read": 0.2, "output": 20}}
+    res = trace.trace(f, tmp_path, prices)
+    t1, t2 = res["tasks"]
+    assert t2["task"] == "次の依頼"                       # 貼り付けた依頼も区切りになる
+    assert t1["main"]["api_responses"] == 1 and t1["main"]["tokens"]["cache_read"] == 1_000_000
+    assert abs(t1["main"]["cost_usd_estimate"] - (10 * 4 + 1e6 * 0.2 + 1000 * 20) / 1e6) < 1e-4   # 4 桁に丸めて出す
+    assert "索引 (docs/phenomena/README.md)" in t1["main"]["structure_refs"]
+    assert "カタログ (configs/datasets/catalog.yaml)" in t2["main"]["structure_refs"]
+    assert t1["work_minutes"] == 0.2

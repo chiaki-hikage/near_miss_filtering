@@ -1,0 +1,20 @@
+# Claude API の定価 (USD / 100 万トークン)。評価のセッションの費用の推定 (ai_dev_eval_trace.py) に使う。
+# 出典: Claude API の参照資料 (claude-api skill の models.md・prompt-caching.md、2026-11-03 時点の写し)。2026-11-27 に確認。
+# Claude Code の利用料 (定額のプランなど) とは違う。API で同じ量を使った場合の換算。
+models:
+  claude-opus-5-5:
+    input: 4.00
+    cache_write_5m: 5.00      # 入力の 1.25 倍
+    cache_write_1h: 8.00      # 入力の 2 倍
+    cache_read: 0.20          # 資料に明記
+    output: 20.00
+  claude-haiku-5-5:
+    # 100K トークン以下のプロンプトの価格。超えると 0.50 / 2.50 (資料に明記)
+    input: 0.10
+    input_over_100k: 0.50
+    output: 0.50
+    output_over_100k: 2.50
+    cache_write_5m: 0.125     # 1.25 倍 (資料の一般の倍率)
+    cache_write_1h: 0.20      # 2 倍 (同)
+    cache_read: 0.01          # 資料に Haiku 5.5 の値は無い。一般の 0.1 倍を仮に置く (推定)
+    cache_read_is_estimate: true
