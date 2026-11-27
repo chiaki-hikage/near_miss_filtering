@@ -1,25 +1,10 @@
 {
- "session": "S1",
- "condition": "N",
- "created_at": "2026-11-27T05:40:12+00:00",
- "worktree": "/Users/hikage/work/nmf_eval_S1",
- "ref": "ai-dev-eval-v1",
- "commit": "559a7097e1e04bcb71cfae041e9a940594e58fa2",
  "model": "claude-opus-5-5",
  "claude_version": "2.1.281 (Claude Code)",
- "settings_sha256": "7de9e5b1dd72c283e7d06fdd47ce2fa2f9a1bdaa5414813fecf6385e845e3bf4",
  "materials_sha256": {
   "tasks.md": "5600489d2e061c2213e2dc2554cd9c760bc6aabdcaaa970a0caf17e422e9680e",
   "t2b_packet.md": "01f05d39bed0663fde2dfceeda5c4a085ce48c7467f26ec4d32c0bb9aea35972",
   "t3_sheet.csv": "1913b12f1674b3526ab9c65faddd7982100ba9b9b6b1c1822dac02d4bc39080c",
   "isolation_probe.py": "fc6060bbec843875bfe78b2524dbed4614202faecaaefa71cedb34f833c9be0f"
- },
- "memory_copied": [
-  "MEMORY.md",
-  "answer-in-japanese.md",
-  "weekly-slides-policy.md",
-  "dataset-download-legitimacy.md",
-  "project-goals-and-reporting.md"
- ],
- "memory_dir": "/Users/hikage/.claude/projects/-Users-hikage-work-nmf-eval-S1/memory"
+ }
 }

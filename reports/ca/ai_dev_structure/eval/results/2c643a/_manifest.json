@@ -1,37 +1,10 @@
 {
- "session": "S2",
- "condition": "O",
- "created_at": "2026-11-27T05:40:13+00:00",
- "worktree": "/Users/hikage/work/nmf_eval_S2",
- "ref": "a7c023c",
- "commit": "a7c023cfee455f69f185307b3f50a0a9b25bf1c3",
  "model": "claude-opus-5-5",
  "claude_version": "2.1.281 (Claude Code)",
- "settings_sha256": "d7e2b83df7d728833563e485587ae73e2618ade7062c4b89f53a85c8e8f2f4c2",
  "materials_sha256": {
   "tasks.md": "5600489d2e061c2213e2dc2554cd9c760bc6aabdcaaa970a0caf17e422e9680e",
   "t2b_packet.md": "01f05d39bed0663fde2dfceeda5c4a085ce48c7467f26ec4d32c0bb9aea35972",
   "t3_sheet.csv": "1913b12f1674b3526ab9c65faddd7982100ba9b9b6b1c1822dac02d4bc39080c",
   "isolation_probe.py": "fc6060bbec843875bfe78b2524dbed4614202faecaaefa71cedb34f833c9be0f"
- },
- "memory_copied": [
-  "MEMORY.md",
-  "answer-in-japanese.md",
-  "brake-fade-datasets.md",
-  "civic-gyro-bias-drift.md",
-  "comma1m-localizer-columns.md",
-  "crosswind-candidate-search.md",
-  "dataset-download-legitimacy.md",
-  "highlander-slip-warn-7.md",
-  "l1-lightweight-filter.md",
-  "physical-ai-av-dataset.md",
-  "project-goals-and-reporting.md",
-  "slip-grading.md",
-  "tartandrive2-dataset.md",
-  "toyota-kinematics-startup-rail.md",
-  "toyota-slip-flag-expansion.md",
-  "weekly-slides-policy.md",
-  "zod-dataset.md"
- ],
- "memory_dir": "/Users/hikage/.claude/projects/-Users-hikage-work-nmf-eval-S2/memory"
+ }
 }

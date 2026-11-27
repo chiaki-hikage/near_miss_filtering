@@ -99,3 +99,20 @@ def test_trace_splits_tasks_dedups_usage_and_prices(tmp_path):
     assert "索引 (docs/phenomena/README.md)" in t1["main"]["structure_refs"]
     assert "カタログ (configs/datasets/catalog.yaml)" in t2["main"]["structure_refs"]
     assert t1["work_minutes"] == 0.2
+
+
+def test_memory_is_per_worktree_and_mode_is_fixed():
+    for s in evs.SESSIONS:
+        b = evs.build(s, ROOT)
+        wt = evs.worktree_path(s)
+        assert b["autoMemoryDirectory"] == str(Path.home() / ".claude/projects" / evs.project_key(wt) / "memory")
+        assert evs.project_key(ROOT) not in b["autoMemoryDirectory"]      # 元のリポジトリの memory を共有しない
+        assert b["permissions"]["defaultMode"] == "default" and b["permissions"]["disableAutoMode"] == "disable"
+
+
+def test_collect_copies_no_condition_fields():
+    m = {"session": "S2", "condition": "O", "ref": "a7c023c", "commit": "x", "worktree": "/w", "created_at": "t",
+         "settings_sha256": "h", "memory_dir": "/m", "memory_copied": ["a.md"], "model": "claude-opus-5-5",
+         "claude_version": "2.1", "materials_sha256": {"tasks.md": "h"}, "permission_mode": "default"}
+    pub = evs.public_manifest(m)
+    assert set(pub) == {"model", "claude_version", "materials_sha256", "permission_mode"}
