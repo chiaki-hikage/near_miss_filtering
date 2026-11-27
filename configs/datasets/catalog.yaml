@@ -26,15 +26,15 @@ datasets:
 
   commaCarSegments:
     source: Hugging Face commaai/commaCarSegments
-    license: "?"
-    internal_use: ask
+    license: MIT (Hugging Face のデータセットの表記。2026-11-27 の dataset-scout の調査)
+    internal_use: ok   # 2026-11-27 にユーザーが利用可と判断
     access: public
     local: [raw_data/comma_car_segments]
     scope: 188,883 セグメント (実測)、230 車種キー。手元で処理したのは Toyota 4 車種 × 2,000
     signals: {speed: o, accel_long: o, accel_lat: o, yaw_rate: o, steer_angle: o, wheel_speed_4: o,
               brake_pressure: o, brake_temp: "?", pedal: "?", gnss: x, video_front: x, radar_lead: "?",
               suspension_stroke: "?", ambient_temp: "?", battery_temp: "?", regen: "?", weather_obs: x}
-    note: 利用条件を文書に記録していない (要確認)。rlog に GPS が無い。ハイブリッド・EV の車種を含むので、回生・電池の信号がある可能性 (未確認)
+    note: rlog に GPS が無い。手元はトヨタの 4 車種キー (RAV4 TSS2・Corolla TSS2・Prius・Highlander TSS2) の全セグメント。ハイブリッド・EV の車種を含むので、回生・電池の信号がある可能性 (未確認。S1 の調査では、opendbc で電池温度・SOC を復号できる車種は見つからず、Bolt EUV に高圧電池の電圧・電流がある)
     docs: [comma_car_segments, sideslip_filter, l1_filter]
     phenomena: [can_maneuver, slip]
 

@@ -27,8 +27,8 @@
 AI 駆動開発の構成の見直し (2026-11-26):
 - このブランチの push と main への統合
 - memory のファイル 12 件の削除 (Sandbox からは消せない。索引 `MEMORY.md` からは外した)。消すコマンドは `reports/ca/ai_dev_structure/README.md` §4.6
-- commaCarSegments と comma1M の利用条件 (企業内の研究で使えるか) が、どの文書にも記録されていない。カタログでは「要確認」。S1 の dataset-scout によれば、commaCarSegments は Hugging Face の表記が MIT (カタログは「?」)。低温時の回生制限で使うかの判断に要る
-- TUM の BMW i3 のデータ (IEEE DataPort、CC BY 4.0、約 36 MB、IEEE のアカウントが要る) を、ユーザーが別のターミナルで取得するか
+- comma1M の利用条件 (企業内の研究で使えるか) が、どの文書にも記録されていない。カタログでは「要確認」 (commaCarSegments は 2026-11-27 にユーザーが利用可と判断し、カタログに記録した)
+- TUM の BMW i3 のデータ (IEEE DataPort、CC BY 4.0、公称 約 36 MB、IEEE のアカウントが要る): 取得する方向。ユーザーが別のターミナルで `data/tum_bmw_i3/` に取得する (手順は 2026-11-27 の会話の回答。取得後に記録と保護)。周期・ブレーキ・前後加速度・「temperature」の意味・冬の走行の本数は、取得後に `signal-verify` で確かめる
 - 評価用の作業ツリー 5 つ (`../nmf_eval_S1`〜`S5`、それぞれ .venv あり) と、その memory・`~/.nmf_eval/` を消すか (S3〜S5 を再開するときは作り直す)
 - `test_weekly_report.py` の期待値の修正 (小さな修正。構成変更とは別に)
 - 全体の設定 (`~/.claude/settings.json`) の見直し (`docs/claude_code_settings.md` §7)
