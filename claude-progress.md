@@ -2,7 +2,7 @@
 
 セッションをまたいで作業を続けるためのメモ。「次に開いたときにすぐ要ること」だけを書き、終わった項目は消す (履歴は git に残る)。長期の状況は `docs/roadmap.md`、現象ごとの状況は `docs/phenomena/README.md`、守ることは `CLAUDE.md`、セッションの終わりの手順は skill `run-record`。
 
-最終更新: 2026-11-26
+最終更新: 2026-11-27
 
 ## 今の状態
 
@@ -16,7 +16,8 @@
 
 | 項目 | 状態 | 次の一手 | 参照 |
 |---|---|---|---|
-| AI 駆動開発の構成の見直し | 段階 0〜5 済。段階 6 の評価 (S1〜S5) の準備済み。起点はタグ `ai-dev-eval-v1` | ユーザーが自分の端末で `scripts/report/ai_dev_eval_settings.py setup` を流し、5 回のセッションを行う (手順は評価の README §3)。**低温時の回生制限の実業務は、S1・S2 の後に始める** | `reports/ca/ai_dev_structure/README.md` §3・§5 |
+| AI 駆動開発の構成の見直し | 段階 0〜6 済。S1・S2 を評価し (`eval/scores_S1_S2.md`)、評価の仕組みの修正・Subagent の定義の追記・ai-dev-auditor の導入まで済み。S3〜S5 は保留 (再開の手順は README §3.3) | 実業務 (低温時の回生制限) を通じて、構成と監査の有効性を確かめる。工程の区切りで `docs/ai_dev_audit.md` の手順で監査する | `reports/ca/ai_dev_structure/README.md` §4.11・§5 |
+| 低温時の回生制限 (実業務) | 着手前。S1 の成果物 (`reports/ca/ai_dev_structure/eval/results/120b07/t1_cold_regen.md`) が出発点。physics-reviewer の指摘は反映済み、dataset-scout の結果は信号の要件の変更 (ブレーキの圧力・モーター側の電力・補機の電力・前後加速度の取り方) の前のもの | 下の判断待ちを受けて、`phenomenon-define` でカードを確定 → 変わった要件と未確認の項目だけを dataset-scout に頼む → 観測できるかの判断 → 監査 | 評価の README §5 |
 | 新しいセッションでの通信の確認 | 未実施 | 新しいセッションで `docs/claude_code_settings.md` §6 の手順を流し、結果を記録する | 同左 |
 | 異常振動 (TartanDrive 2.0) の人のレビュー | レビューの準備まで完了。現行は `out/offroad/tartandrive2/20261118_r6`・`r7`・`r8`・`r9`・`r11`・`r13` | ユーザーがレビューして `review_result.csv` を書き出す → `td2_review_evaluate.py --review .../20261118_r7`。書き出したら、git の管理と保護の対象に足す | `docs/offroad_tartandrive2_review.md` |
 | 週次報告 | 2026-W46 の原稿・変更点はある。構成案は未作成 | ユーザーが時期を指定するまで PPT は作らない (skill `weekly-slides`) | `reports/weekly/` |
@@ -26,7 +27,9 @@
 AI 駆動開発の構成の見直し (2026-11-26):
 - このブランチの push と main への統合
 - memory のファイル 12 件の削除 (Sandbox からは消せない。索引 `MEMORY.md` からは外した)。消すコマンドは `reports/ca/ai_dev_structure/README.md` §4.6
-- commaCarSegments と comma1M の利用条件 (企業内の研究で使えるか) が、どの文書にも記録されていない。カタログでは「要確認」
+- commaCarSegments と comma1M の利用条件 (企業内の研究で使えるか) が、どの文書にも記録されていない。カタログでは「要確認」。S1 の dataset-scout によれば、commaCarSegments は Hugging Face の表記が MIT (カタログは「?」)。低温時の回生制限で使うかの判断に要る
+- TUM の BMW i3 のデータ (IEEE DataPort、CC BY 4.0、約 36 MB、IEEE のアカウントが要る) を、ユーザーが別のターミナルで取得するか
+- 評価用の作業ツリー 5 つ (`../nmf_eval_S1`〜`S5`、それぞれ .venv あり) と、その memory・`~/.nmf_eval/` を消すか (S3〜S5 を再開するときは作り直す)
 - `test_weekly_report.py` の期待値の修正 (小さな修正。構成変更とは別に)
 - 全体の設定 (`~/.claude/settings.json`) の見直し (`docs/claude_code_settings.md` §7)
 - `evidence-reviewer` が人の判定のファイルを読まないことを、フックで強制するか (今は指示だけ)
