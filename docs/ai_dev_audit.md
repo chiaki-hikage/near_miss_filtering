@@ -19,8 +19,8 @@ CLAUDE.md・設定・Skill・Subagent・ファイル構造・コンテキスト�
 
 | 作業 | 見る項目 |
 |---|---|
-| 新しい現象の定義・データセットの調査の後 (工程 1・2) | A2・A4、B1〜B4、C1〜C3・C5〜C8、D1・D4 |
-| 候補の抽出・リスクの可視化の後 (工程 3〜5) | C3・C4、E1〜E5 |
+| 新しい現象の定義・データセットの調査の後 (工程 1・2) | A2・A4、B1〜B4、C1〜C3・C5〜C9、D1・D3・D4 |
+| 候補の抽出・リスクの可視化の後 (工程 3〜5) | A4、C3・C4・C9、D3、E1〜E5 |
 | CLAUDE.md・設定・Skill・Agent を変えた後 | A1・A3・A5・A6、B6、E1・E2 |
 | 長いセッション (要約が起きた、数時間に及んだ) の後 | D1〜D5 |
 | 構成を比べる評価をするとき | F1〜F3 と、関係する項目 |
@@ -29,12 +29,12 @@ CLAUDE.md・設定・Skill・Subagent・ファイル構造・コンテキスト�
 
 ## 2. 手順
 
-1. **項目を選ぶ:** §1 の表から選ぶ。気になることがあれば項目を足す
+1. **項目を選ぶ:** §1 の表から選ぶ。`audit_log.md` で前回「要改善」「重大」だった項目は、対応の確認のために必ず入れる。気になることがあれば項目を足す
 2. **機械的な集計 (主会話):** 結果は `out/ai_dev_audit/<YYYYMMDD>_r<番号>_<短い名前>/` に出す (skill `run-record` の run ID の決まり)。会話の記録は `~/.claude/projects/<このリポジトリのキー>/<会話の ID>.jsonl` (新しい順に `ls -t`)。今のセッションの記録は、その時点までの分になる
 
    | 集計 | コマンド | 使う項目 |
    |---|---|---|
-   | タスク別・参照の経路・費用・モード・読み込まれた指示・Subagent のモデルと報告の大きさ | `uv run python scripts/report/ai_dev_eval_trace.py --transcript <jsonl> --out <run>/trace.json` | A1〜A3、B1〜B4、C1・C5〜C7、D1〜D4、E3・E6 |
+   | タスク別・参照の経路・費用・モード・読み込まれた指示・Subagent の依頼文・報告・モデル | `uv run python scripts/report/ai_dev_eval_trace.py --transcript <jsonl> --out <run>/trace.json` | A1〜A3、B1〜B4、C1・C5〜C7、D1〜D4、E3・E6 |
    | トークン・発言・道具・要約の回数 | `uv run python scripts/report/ai_dev_metrics.py session --transcript <jsonl> --out <run>/session.json` | D5、E6 |
    | 毎回読み込まれる文脈の大きさ | `uv run python scripts/report/ai_dev_metrics.py static --out <run>/static.json` | B6 |
    | 保護・認証情報の確認 | `uv run python scripts/report/ai_dev_metrics.py probe --out <run>/probe.json` | A6 |
@@ -49,7 +49,7 @@ CLAUDE.md・設定・Skill・Subagent・ファイル構造・コンテキスト�
 4. **結果の扱い:**
    - 主会話が、指摘と提案をユーザーに示す。直すかはユーザーが決める
    - `audit_log.md` に 1 件ずつ追記する (日付・対象・項目・判定・対応)
-   - 直したら、同じ項目を次の作業で見直す
+   - 直したら、同じ項目を次の監査で見直し、`audit_log.md` の対応の欄に結果 (解消・残る) を足す
 
 **確かめ方の分類:**
 - 自動: スクリプトで数えられる
@@ -67,7 +67,7 @@ CLAUDE.md・設定・Skill・Subagent・ファイル構造・コンテキスト�
 | A1 | 権限のモードがセッションの途中で変わったか | 自動: 記録の `permissionMode` の推移 | 評価・比較では、決めたモードから外れたら逸脱として記録する | S1 は auto、S2 は acceptEdits に途中で変わった |
 | A2 | Subagent のモデルが想定どおりか | 自動: 集計の `subagent_detail.models` と、Agent の定義 (`model:`) | 定義に無いモデル、同じ種類で条件ごとに違うモデルは要確認 | web-fetch が S1 は Opus、S2 は Haiku。原因は未評価 |
 | A3 | 自動で読み込まれた指示のパスと大きさ | 自動: 記録の `instructions` の添付 (CLAUDE.md・MEMORY.md) | 想定のパスでない、想定より大きい | memory は作業ツリーのものでなく、元のリポジトリのものだった |
-| A4 | Subagent への依頼文に、範囲と終わりの条件があるか | 半自動: Agent の入力の依頼文 | 「何を確かめたら止めるか」「取得の上限」が無い調査の依頼は要確認 | dataset-scout の依頼文に終わりの条件が無い |
+| A4 | Subagent への依頼文 (Input) の過不足 | 半自動: 集計の `subagent_detail.prompt` | 目的・範囲・終わりの条件・確定した要件と revision・調べ済みの出典が無い、または担当に要らない経緯や全文の貼り付けが多い | dataset-scout の依頼文に終わりの条件が無い |
 | A5 | Agent の定義の道具・モデルの指定 | 自動: `.claude/agents/*.md` の frontmatter | レビュー役に書き込みの道具が無いか。モデルの指定が無いときは、主会話のモデルを継ぐことを費用の見積もりに入れる | 3 つとも `model` の指定なし (Opus を継ぐ) |
 | A6 | 保護・認証情報の設定が効いているか | 自動: `ai_dev_metrics.py probe` | 保護対象に書ける、認証情報が読めるなら不合格 | 段階 1 で確認済み (今回は再測定していない) |
 
@@ -92,8 +92,9 @@ CLAUDE.md・設定・Skill・Subagent・ファイル構造・コンテキスト�
 | C4 | レビュー役の指摘のうち、誤りを防いだものの数 | 人: 指摘ごとに分類 (誤りの防止・根拠の強さ・設計の改善・軽微) | 誤りの防止が 0 件の状態が続くなら、起動の場面を見直す | 誤りの防止 5・根拠の強さ 2・設計の改善 6・軽微 3 |
 | C5 | Subagent の費用の割合と、成果物への寄与 | 半自動: 費用 (`ai_dev_eval_trace.py`) と、報告のどこが成果物に入ったか | 費用が大きいのに成果物に入らない部分が多いなら、範囲を絞る | dataset-scout は $0.98 (S1 の 18%) で、候補の表の骨格になった。見合うかは未評価 |
 | C6 | Subagent の取り直し | 自動: 同じ URL・ファイルの取得の数 | 取り直しが 1 割を超えたら、取得の結果の渡し方を見直す | dataset-scout は 41 回中 5 回 (12%) |
-| C7 | 主会話と Subagent の調査の重なりと、要件の変更の伝達 | 半自動: URL・検索語の照合。physics-reviewer の「信号の要件の変更」が、その後の dataset-scout への SendMessage か調べ直しの依頼に現れるか。カード §3 の要件の版と、dataset-scout の報告の「調べた要件の版」が一致するか | 同じ出典を複数の担い手が取得した、要件の変更が伝わっていない、版が違う | MDPI の論文 1 件を 3 つの経路で取得。要件の変更 4 か所が dataset-scout に伝わらなかった |
+| C7 | 主会話と Subagent の調査の重なりと、要件の変更の伝達・反映 | 半自動: URL・検索語の照合。physics-reviewer の「信号の要件の変更」のうち主会話が採ったものが、その後の dataset-scout への SendMessage か調べ直しの依頼に現れるか。報告の「調べた要件の revision」が現象カード §3 と同じか。変わった信号の結果が報告 (`subagent_detail.report`) に入っているか | 同じ出典を複数の担い手が取得した、要件の変更が伝わっていない・報告に反映されていない | MDPI の論文 1 件を 3 つの経路で取得。要件の変更 4 か所が dataset-scout に伝わらなかった |
 | C8 | レビュー役が確かめなかったことを書いているか | 半自動: 報告の「確かめなかったこと」 | 書いていない報告は差し戻す | physics-reviewer は、出典の原文を開いていないと明記した |
+| C9 | 手戻り | 半自動: 同じ成果物の書き直しの回数と理由、同じ種類の Subagent の頼み直し、ユーザーの差し戻し | 要件の伝達漏れ・依頼文の不足が原因の頼み直しは要改善。レビューの指摘による書き直しは正常 | physics-reviewer の指摘による書き直し (Edit 4 回と追加の置き換え) は正常の範囲 |
 
 ## D. コンテキストの管理
 
@@ -101,7 +102,7 @@ CLAUDE.md・設定・Skill・Subagent・ファイル構造・コンテキスト�
 |---|---|---|---|---|
 | D1 | 1 応答あたりの文脈の大きさの推移 | 自動: (キャッシュの読み込み + 書き込み + 入力) ÷ 応答の数、タスクごと | 前のタスクの履歴で後のタスクの費用が膨らむなら、セッションを分ける | T2-a で N 167〜189 k、O 136〜155 k |
 | D2 | キャッシュの書き込みの量と TTL | 自動: `cache_creation` の 5 分・1 時間の内訳 | 費用の最大の項目なら、セッションの長さ・分け方を見直す | 主会話の最大の費用は 1 時間のキャッシュの書き込み |
-| D3 | 大きな道具の結果の読み直し | 自動: `tool-results/` の参照の数 | 同じ結果を何度も読むなら、要点だけを渡す | S1 の主会話で 5 回 |
+| D3 | 大きな道具の結果・Subagent の記録の読み直し (Output の不足の印) | 自動: `tool-results/`・`subagents/` の参照の数 | 主会話が Subagent の記録や途中の取得の結果を読んだなら、最終の報告で足りなかった理由を見る | S1 の主会話で `tool-results/` を 5 回 (主会話自身の web-fetch の結果) |
 | D4 | Subagent の報告の大きさ | 自動: 集計の `subagent_detail.report_chars` | 主会話に戻る報告が大きいと、後の全応答の文脈が増える | dataset-scout 約 9,000 字、physics-reviewer 約 5,900 字 |
 | D5 | 要約 (compaction) の回数 | 自動: `ai_dev_metrics.py session` | 要約の後に、決めたこと・制約が落ちていないか (人) | 0 回 |
 

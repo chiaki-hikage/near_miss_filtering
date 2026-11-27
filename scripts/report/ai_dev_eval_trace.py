@@ -12,7 +12,8 @@
 - ファイルの参照: Read・Edit・Write・Grep・Glob の入力はそのまま、Bash はコマンドの文字列から既知の場所のパスを拾う (近似)
 - 時間: 依頼から、次の依頼の前の最後の応答まで (待ち時間・離席を除く)
 
-会話の記録の中身 (ファイルの本文・道具の結果) は出力しない。出すのは、パス・道具の名前・検索語・URL・件数だけ。
+会話の記録の中身 (ファイルの本文・道具の結果) は出力しない。出すのは、パス・道具の名前・検索語・URL・件数と、
+Subagent の依頼文と最終の報告 (監査で I/O の過不足と要件の反映を見るため)。出力は out/ (git 管理外) に置く。
 """
 
 from __future__ import annotations
@@ -187,15 +188,24 @@ def summarize(evs: list[dict], msgs: list[dict], prices: dict, wt: Path) -> dict
     }
 
 
-def report_chars(rows: list[dict]) -> int:
-    """Subagent が主会話に返した報告の文字数 (最後の hand-back、無ければ最後の文)。"""
+def report_text(rows: list[dict]) -> str:
+    """Subagent が主会話に返した報告 (最後の hand-back、無ければ最後の文)。"""
     blocks = [x for r in rows if r.get("type") == "assistant" for x in r["message"].get("content", [])]
     hand = [x for x in blocks if x.get("type") == "tool_use" and x["name"] == "SubagentHandback"]
     if hand:
         inp = hand[-1].get("input") or {}
-        return len(str(inp.get("message", inp)))
+        return str(inp.get("message", inp))
     texts = [x["text"] for x in blocks if x.get("type") == "text" and x.get("text")]
-    return len(texts[-1]) if texts else 0
+    return texts[-1] if texts else ""
+
+
+def prompt_text(rows: list[dict]) -> str:
+    """主会話が Subagent に渡した依頼文 (Subagent の記録の最初のユーザーの発言)。"""
+    for r in rows:
+        if r.get("type") == "user":
+            c = r["message"]["content"]
+            return c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if x.get("type") == "text")
+    return ""
 
 
 def trace(main: Path, wt: Path, prices: dict) -> dict:
@@ -239,7 +249,8 @@ def trace(main: Path, wt: Path, prices: dict) -> dict:
             "subagents": summarize(s_evs, s_msgs, prices, wt),
             "subagent_detail": [{"id": s["id"], "type": s["type"], "description": s["description"],
                                  "models": sorted({m["model"] for m in usage_by_message(s["rows"]).values() if m["model"]}),
-                                 "report_chars": report_chars(s["rows"]),
+                                 "prompt": prompt_text(s["rows"]), "report": report_text(s["rows"]),
+                                 "report_chars": len(report_text(s["rows"])),
                                  "minutes": round((ts(s["rows"][-1]["timestamp"]) - s["first"]).total_seconds() / 60, 1),
                                  **{k: v for k, v in summarize(tool_events(s["rows"], s["id"]), list(usage_by_message(s["rows"]).values()),
                                                                prices, wt).items() if k != "paths"}}
