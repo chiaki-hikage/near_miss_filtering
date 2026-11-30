@@ -2,7 +2,7 @@
 
 セッションをまたいで作業を続けるためのメモ。「次に開いたときにすぐ要ること」だけを書き、終わった項目は消す (履歴は git に残る)。長期の状況は `docs/roadmap.md`、現象ごとの状況は `docs/phenomena/README.md`、守ることは `CLAUDE.md`、セッションの終わりの手順は skill `run-record`。
 
-最終更新: 2026-11-27
+最終更新: 2026-11-28
 
 ## 今の状態
 
@@ -10,6 +10,8 @@
 - 試験: Sandbox 内の `uv run --extra dev pytest` で 2 件が失敗する。どちらも今回の構成変更による回帰ではない (`reports/ca/ai_dev_structure/stage1_evaluation.md` §3)
   - `test_weekly_report.py::test_build_follows_outline`: 試験の期待値が古い (主文の「■」)
   - `test_portability.py::test_parallel_matches_sequential_on_real_data`: Sandbox 内で `ProcessPoolExecutor` が使えない
+  - (2026-11-27 に 1 回) `test_vlm_perf.py::test_runner_meter_counts_every_request` が全体で流したときだけ失敗。単独では 4 回とも通る (順番か時間に依存する見込み。原因は未確認)
+- **未コミット** (2026-11-27〜28 の低温時の回生制限の作業): カード・`docs/tum_bmw_i3.md`・`docs/cold_regen_tum_physics.md`・`docs/cold_regen_prius_signals.md`・`configs/cold_regen/`・`scripts/cold_regen/`・`scripts/validate/{validate_tum_i3_signals,check_tum_i3_power_grade}.py`・`src/near_miss/io/{tum_i3,rlog_signals}.py`・`src/near_miss/common/stats.py`・保護とカタログの追記・集計スクリプトの修正 (`ai_dev_eval_trace.py`)。`.claude/settings.json` の差分はユーザーが足した保護 (TUM i3・Bolt)。コミットはユーザーが頼んだときだけ
 - Sandbox 内では `ProcessPoolExecutor` を使うスクリプト 11 本が動かない。並列数 1 で流すか、ユーザーの端末で流す (`docs/claude_code_settings.md` §5)
 
 ## 進行中
@@ -17,7 +19,7 @@
 | 項目 | 状態 | 次の一手 | 参照 |
 |---|---|---|---|
 | AI 駆動開発の構成の見直し | 段階 0〜6 済。S1・S2 を評価し (`eval/scores_S1_S2.md`)、評価の仕組みの修正・Subagent の定義の追記・ai-dev-auditor の導入まで済み。S3〜S5 は保留 (再開の手順は README §3.3) | 実業務 (低温時の回生制限) を通じて、構成と監査の有効性を確かめる。工程の区切りで `docs/ai_dev_audit.md` の手順で監査する | `reports/ca/ai_dev_structure/README.md` §4.11・§5 |
-| 低温時の回生制限 (実業務) | 着手前。S1 の成果物 (`reports/ca/ai_dev_structure/eval/results/120b07/t1_cold_regen.md`) が出発点。physics-reviewer の指摘は反映済み、dataset-scout の結果は信号の要件の変更 (ブレーキの圧力・モーター側の電力・補機の電力・前後加速度の取り方) の前のもの | 下の判断待ちを受けて、`phenomenon-define` でカードを確定 → 変わった要件と未確認の項目だけを dataset-scout に頼む → 観測できるかの判断 → 監査 | 評価の README §5 |
+| 低温時の回生制限 (実業務) | カード r5。候補は種類 1・2 に分ける。i3 の層 2 → 3 は保留。Prius の信号を確認済み (`docs/cold_regen_prius_signals.md`: FDRVREAL・BRAKE_FORCE・ペダル・アクセル 0x245・レーダーが使える、0x3CB の仮説は合わない)。Bolt EUV は 200 セグメントを取得して確かめ、回生の量・ワンペダル・先行車の距離が無いので使わない (2026-11-28) | ユーザーと決めた方針 (2026-11-28): 候補は種類 1 (低温が原因と確認・推定) と種類 2 (原因不明の回生不足) に分け、原因の確信度と危険度を別に持つ。温度が無いことで有用な場面を除かない。別の車の結果を組み合わせて個々の候補の原因を確定しない。i3 の値 (減速の不足 0.2〜0.26 m/s²・余分な距離 約 3 m) は桁の参考値で、他の車種に当てはめない。BRAKE_FORCE・FDRVREAL は ECU の値 (測った力ではない)。最終成果物は、候補ごとに期待の減速と実際の減速・追加のブレーキ・先行車の距離と TTC・余分に進んだ距離を時系列で示す図 (Prius には映像が無い)。追加の物理調査・データセット探索は抽出と可視化に要るものだけ。**次:** Prius で種類 2 の候補の抽出の設計 (アクセルを離した区間の期待の減速と実際の減速、ブレーキの区間の摩擦の割合、追加のブレーキ、TTC、余分に進んだ距離) → physics-reviewer の設計の確認 → 抽出と可視化。工程 3〜5 の区切りで監査 (`docs/ai_dev_audit.md`、工程 1・2 の後の監査は済み、TUM i3 の物理と Prius・Bolt の信号の確認の後は未実施) | カード §7、`docs/cold_regen_prius_signals.md` §2 |
 | 新しいセッションでの通信の確認 | 未実施 | 新しいセッションで `docs/claude_code_settings.md` §6 の手順を流し、結果を記録する | 同左 |
 | 異常振動 (TartanDrive 2.0) の人のレビュー | レビューの準備まで完了。現行は `out/offroad/tartandrive2/20261118_r6`・`r7`・`r8`・`r9`・`r11`・`r13` | ユーザーがレビューして `review_result.csv` を書き出す → `td2_review_evaluate.py --review .../20261118_r7`。書き出したら、git の管理と保護の対象に足す | `docs/offroad_tartandrive2_review.md` |
 | 週次報告 | 2026-W46 の原稿・変更点はある。構成案は未作成 | ユーザーが時期を指定するまで PPT は作らない (skill `weekly-slides`) | `reports/weekly/` |
@@ -28,7 +30,7 @@ AI 駆動開発の構成の見直し (2026-11-26):
 - このブランチの push と main への統合
 - memory のファイル 12 件の削除 (Sandbox からは消せない。索引 `MEMORY.md` からは外した)。消すコマンドは `reports/ca/ai_dev_structure/README.md` §4.6
 - comma1M の利用条件 (企業内の研究で使えるか) が、どの文書にも記録されていない。カタログでは「要確認」 (commaCarSegments は 2026-11-27 にユーザーが利用可と判断し、カタログに記録した)
-- TUM の BMW i3 のデータ (IEEE DataPort、CC BY 4.0、公称 約 36 MB、IEEE のアカウントが要る): 取得する方向。ユーザーが別のターミナルで `data/tum_bmw_i3/` に取得する (手順は 2026-11-27 の会話の回答。取得後に記録と保護)。周期・ブレーキ・前後加速度・「temperature」の意味・冬の走行の本数は、取得後に `signal-verify` で確かめる
+- 低温時の回生制限: (a) 既存の Prius の車種の設定のアクセル (0x2C1) が Prius に流れていない (正は 0x245) ことの扱い (既存の検出への影響は未確認)。(b) カタログに TUM i3 の項目を足すか・commaCarSegments の regen・battery_temp の注記を直すか (Prius は FDRVREAL・BRAKE_FORCE あり、Bolt は 200 件中 1 件だけ)。(c) `phenomenon-define` に「手元のデータは有無・周期まで、意味は signal-verify。判断に使ったスクリプトは out/ に残す」を足すか (監査の要改善)。(d) ロードマップにテーマを足すか
 - 評価用の作業ツリー 5 つ (`../nmf_eval_S1`〜`S5`、それぞれ .venv あり) と、その memory・`~/.nmf_eval/` を消すか (S3〜S5 を再開するときは作り直す)
 - `test_weekly_report.py` の期待値の修正 (小さな修正。構成変更とは別に)
 - 全体の設定 (`~/.claude/settings.json`) の見直し (`docs/claude_code_settings.md` §7)

@@ -1,0 +1,24 @@
+# CHEVROLET_BOLT_EUV (commaCarSegments) の信号の定義 (cold_regen の検証用)。
+# 出典: opendbc (MIT) generator/gm/gm_global_a_powertrain.dbc (2026-11-28 に GitHub の master から取得、
+#       sha256 7087641652d31d98c5b97a34fb0910fe23bb9294353a42be069daf8d61d62c30)。
+# start_bit・length・signed・factor は DBC の Motorola 表記のまま。bus は実測で決める (scripts/cold_regen/bolt_signal_check.py)。
+signals:
+  HV_BATT_V:      {can_id: 711, start_bit: 31, length: 12, signed: false, factor: 0.125, unit: V}     # 0x2C7 BECMBatteryVoltageCurrent
+  HV_BATT_A:      {can_id: 711, start_bit: 12, length: 13, signed: true,  factor: 0.15,  unit: A}     # 符号は未確認
+  REGEN_PADDLE:   {can_id: 189, start_bit: 7,  length: 4,  signed: false, factor: 1.0,   unit: "-"}   # 0xBD EBCMRegenPaddle
+  BRAKE_PEDAL_POS: {can_id: 190, start_bit: 15, length: 8,  signed: false, factor: 1.0,   unit: "-"}   # 0xBE ECMAcceleratorPos (DBC の単位 "sticky")
+  GAS_PEDAL_ACC:  {can_id: 190, start_bit: 23, length: 8,  signed: false, factor: 1.0,   unit: "-"}   # 注記 "ACC baseline is 62"
+  ACCEL_PEDAL:    {can_id: 417, start_bit: 55, length: 8,  signed: false, factor: 1.0,   unit: "-"}   # 0x1A1 AcceleratorPedal
+  BRAKE_PRESSED:  {can_id: 201, start_bit: 40, length: 1,  signed: false, factor: 1.0,   unit: "-"}   # 0xC9 ECMEngineStatus
+  BRAKE_PEDAL_POSITION: {can_id: 241, start_bit: 15, length: 8, signed: false, factor: 1.0, unit: "-"} # 0xF1 EBCMBrakePedalPosition
+  USER_BRAKE_PRESSURE:  {can_id: 532, start_bit: 0,  length: 9, signed: false, factor: 1.0, unit: "-"} # 0x214。注記 "user-only pressure?"
+  SINGLE_PEDAL:   {can_id: 967, start_bit: 7,  length: 1,  signed: false, factor: 1.0,   unit: "-"}   # 0x3C7 EVDriveMode
+  ACC_LEAD_CAR:   {can_id: 880, start_bit: 44, length: 1,  signed: false, factor: 1.0,   unit: "-"}   # 0x370。先行車の有無だけ (距離は無い)
+  WS_FL:          {can_id: 840, start_bit: 7,  length: 16, signed: false, factor: 0.0311, unit: km/h} # 0x348
+  WS_FR:          {can_id: 840, start_bit: 23, length: 16, signed: false, factor: 0.0311, unit: km/h}
+  WS_RL:          {can_id: 842, start_bit: 7,  length: 16, signed: false, factor: 0.0311, unit: km/h} # 0x34A
+  WS_RR:          {can_id: 842, start_bit: 23, length: 16, signed: false, factor: 0.0311, unit: km/h}
+  VEHICLE_SPEED:  {can_id: 1001, start_bit: 7, length: 16, signed: false, factor: 0.01,  unit: mph}   # 0x3E9
+check:
+  grid_hz: 10.0
+  smooth_s: 0.5

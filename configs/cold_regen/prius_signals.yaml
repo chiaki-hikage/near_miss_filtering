@@ -1,0 +1,64 @@
+# TOYOTA_PRIUS (commaCarSegments) の、回生・制動・先行車の信号の定義 (cold_regen の検証用)。
+# 既存の configs/vehicles/toyota_prius.yaml (RAV4 TSS2 からの借用) は変えない。ここは cold_regen の検証と候補の抽出だけで使う。
+#
+# 出典 (opendbc、MIT。2026-11-28 に GitHub の master から取得。ファイルの sha256):
+#   generator/toyota/_toyota_2017.dbc      818872b1c1034983f61a51460a9b175b4bfe01f3d34f537c3d21f420991a8a48
+#   generator/toyota/toyota_nodsu_pt.dbc   d513d18b0c0337bbfeb6cb131f071d38dd7e47a05bdb9751b87bfdfbc6d0142d
+#   toyota_adas.dbc                         e50d02305cd62226b67d6dcd9f681b98def712eddc7929bd0011cfb1b4dae45c
+# opendbc の値: TOYOTA_PRIUS = dbc_dict('toyota_nodsu_pt_generated', 'toyota_adas') (S1 の dataset-scout の報告)
+# start_bit・length・signed・factor は DBC の Motorola 表記のまま。bus は 2026-11-28 の実測 (8 台)。
+# status: dbc = opendbc に定義がある (意味は opendbc の注記まで) / hypothesis = 別の世代の推測の定義 (推定信号)
+
+signals:
+  FDRVREAL:            # 0x127 GEAR_PACKET_HYBRID。注記 "hybrid only: force applied by wheels from the engine and/or electric motors. includes creeping force, regen, and engine braking"
+    {can_id: 295, bus: 0, start_bit: 26, length: 11, signed: true, factor: 25.0, unit: N, status: dbc}
+  GEAR_HYBRID:         # 0x127。VAL: 0 P, 1 R, 2 N, 3 D, 4 B
+    {can_id: 295, bus: 0, start_bit: 47, length: 4, signed: false, factor: 1.0, unit: "-", status: dbc}
+  BRAKE_FORCE:         # 0xA6 BRAKE。注記 "hybrid only: force applied by friction brakes from user or ACC command"
+    {can_id: 166, bus: 0, start_bit: 23, length: 8, signed: false, factor: 40.0, unit: N, status: dbc}
+  BRAKE_AMOUNT:        # 0xA6。注記なし
+    {can_id: 166, bus: 0, start_bit: 7, length: 8, signed: false, factor: 1.0, unit: "-", status: dbc}
+  BRAKE_PRESSURE:      # 0x226 BRAKE_MODULE。注記 "seems prop to pedal force"。単位不明。バス 1 の 0x226 はレーダーの TRACK_B_6 で別物
+    {can_id: 550, bus: 0, start_bit: 0, length: 9, signed: false, factor: 1.0, unit: "-", status: dbc}
+  BRAKE_POSITION:      # 0x226。注記 "seems proportional to pedal displacement"
+    {can_id: 550, bus: 0, start_bit: 16, length: 9, signed: false, factor: 1.0, unit: "-", status: dbc}
+  BRAKE_PRESSED:       # 0x226
+    {can_id: 550, bus: 0, start_bit: 37, length: 1, signed: false, factor: 1.0, unit: "-", status: dbc}
+  GAS_PEDAL:           # 0x245 GAS_PEDAL_HYBRID。注記 "it seems slightly filtered"。0〜1 (×100 で %)。既存の設定の 0x2C1 は Prius に流れていない (2026-11-28、8 台)
+    {can_id: 581, bus: 0, start_bit: 23, length: 8, signed: false, factor: 0.005, unit: "-", status: dbc}
+  B_GEAR_ENGAGED:      # 0x3BC GEAR_PACKET (1 Hz)
+    {can_id: 956, bus: 0, start_bit: 41, length: 1, signed: false, factor: 1.0, unit: "-", status: dbc}
+  WHEEL_SPEED_FL: {can_id: 170, bus: 0, start_bit: 22, length: 15, signed: false, factor: 0.01, offset: -67.67, unit: km/h, status: dbc}
+  WHEEL_SPEED_FR: {can_id: 170, bus: 0, start_bit: 6, length: 15, signed: false, factor: 0.01, offset: -67.67, unit: km/h, status: dbc}
+  WHEEL_SPEED_RL: {can_id: 170, bus: 0, start_bit: 54, length: 15, signed: false, factor: 0.01, offset: -67.67, unit: km/h, status: dbc}
+  WHEEL_SPEED_RR: {can_id: 170, bus: 0, start_bit: 38, length: 15, signed: false, factor: 0.01, offset: -67.67, unit: km/h, status: dbc}
+  ACCEL_X:             # 0x24 KINEMATICS。符号は車両ごと (data/calibration/accel_sign/TOYOTA_PRIUS.csv)
+    {can_id: 36, bus: 0, start_bit: 17, length: 10, signed: false, factor: 0.03589, offset: -18.375, unit: "m/s^2", status: dbc}
+  # --- 0x3CB: 第 2 世代 (NHW20) のコミュニティの定義による仮説 (EAA-PHEV wiki「Prius PHEV TechInfo」、ライセンスの表記なし)。
+  #     手元の第 4 世代で同じ中身かは未確認。裏付けが足りなければ推定信号として扱う (2026-11-28 ユーザーの指示)
+  H3CB_B0_CCL:   {can_id: 971, bus: 0, start_bit: 7,  length: 8, signed: false, factor: 1.0, unit: A,   status: hypothesis}   # 充電の上限の電流 (仮説)
+  H3CB_B1_CDL:   {can_id: 971, bus: 0, start_bit: 15, length: 8, signed: false, factor: 1.0, unit: A,   status: hypothesis}   # 放電の上限の電流 (仮説)
+  H3CB_B2:       {can_id: 971, bus: 0, start_bit: 23, length: 8, signed: false, factor: 1.0, unit: "-", status: hypothesis}   # 出典でも推測 ("Delta SOC?")
+  H3CB_B3_SOC:   {can_id: 971, bus: 0, start_bit: 31, length: 8, signed: false, factor: 0.5, unit: "%", status: hypothesis}   # SOC (仮説)
+  H3CB_B4_TEMP1: {can_id: 971, bus: 0, start_bit: 39, length: 8, signed: true,  factor: 1.0, unit: degC, status: hypothesis}  # 電池の温度 (仮説。出典の中で意味が食い違う)
+  H3CB_B5_TEMP2: {can_id: 971, bus: 0, start_bit: 47, length: 8, signed: true,  factor: 1.0, unit: degC, status: hypothesis}
+
+radar:                 # toyota_adas.dbc の TRACK_A_0〜 (0x210〜)。バス 1。TSS2 の 0x180〜 と同じビットの並び
+  bus: 1
+  track_first_id: 528
+  track_count: 16
+  long_dist: {start_bit: 15, length: 15, signed: false, factor: 0.01}
+  lat_dist:  {start_bit: 31, length: 11, signed: true,  factor: 0.04}   # DBC は右が正 (TSS2 の設定の注記)
+  rel_speed: {start_bit: 47, length: 12, signed: true,  factor: 0.025}  # comma2k19 の RAV4 2017 (同じ 528〜) では負が接近
+  valid:     {start_bit: 48, length: 1}
+  new_track: {start_bit: 36, length: 1}
+
+check:                 # 検証のスクリプト scripts/cold_regen/prius_signal_check.py のパラメータ (仮の値)
+  grid_hz: 10.0
+  smooth_s: 0.5
+  sample_seed: 0
+  min_run_segments: 5        # 値のつながりを見るルート: 連続したセグメントが 5 以上
+  max_run_segments: 10
+  soc_window_s: 10.0         # 0x3CB の SOC の変化と、車輪の回生のエネルギーを比べる窓
+  lead_max_lat_m: 1.5        # 先行車とみなす横の距離 (仮)
+  min_speed_kmh: 5.0

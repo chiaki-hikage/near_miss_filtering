@@ -1,0 +1,16 @@
+# 運転者目線の合成の映像 (CG): 暖かいときの「いつもの減速」と、低温で回生が弱いときの車間の詰まり方 (scripts/cold_regen/prius_i3_driver_view.py)
+# 元: r14 の仮想の場面 (configs/cold_regen/prius_i3_virtual_scene.yaml の仮定をそのまま使う)。実際の映像ではない。危険度の評価ではない。
+
+scene_config: configs/cold_regen/prius_i3_virtual_scene.yaml
+event: "903ac8da1aa52026/0000079f--eba179870f/9#499"   # r14 の 9 場面のうち、先行車 (約 20 km/h) に 46 km/h で近づく場面。下の 3 つの条件で差が見える場面として選んだ (代表ではない)
+cold: {p_bat_kw: 11.0, k: model}                       # 低温: 電池 0〜2 °C の走行 (TUM i3 の B38) 相当の上限
+panels:                                                # 左から並べる
+  - {name: "暖かいとき", reaction_s: null, cold: false}
+  - {name: "低温・1.5 s で気づいてブレーキ", reaction_s: 1.5, cold: true}
+  - {name: "低温・3.0 s で気づいてブレーキ", reaction_s: 3.0, cold: true}
+brake_max_decel_mps2: 3.0        # r14 と同じ仮定 (ふつうの強めのブレーキの上限)
+brake_fallback_gap_m: 2.0        # 目標の車間 (暖かいときの最小の車間) を割ったら、目標をこの車間に切り替える
+camera: {height_m: 1.2, focal: 1.1, front_offset_m: 2.0, lane_w_m: 3.5}   # 運転者の目の高さ・焦点距離 (正規化)・目から前の端までの長さ
+lead_brake_light_decel_mps2: 0.5 # 先行車の減速がこれより大きいとき、ブレーキランプを点ける (記録の速度から。実際のランプの信号ではない)
+fps: 10
+t_before_s: 1.5

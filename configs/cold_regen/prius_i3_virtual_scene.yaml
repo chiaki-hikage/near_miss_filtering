@@ -1,0 +1,46 @@
+# 仮想の場面: Prius (commaCarSegments) のレーダーで記録した先行車の動きの中を、TUM の i3 型の仮想の自車 (暖かい・低温) が走ったら。
+# scripts/cold_regen/prius_i3_virtual_scene.py。設計: physics-reviewer の設計の確認 (2026-11-30、B1〜B10) を反映。
+# ユーザーの判断 (2026-11-30): i3 の値を他の車種に当てはめない方針の例外として、仮想の場面と明記して作る。
+# 危険度の評価でも、Prius の実際のリスクの主張でもない。自車は Prius ではない。運転者の反応は仮定。
+
+pilot_run: out/cold_regen/20261130_r11_prius_screen_pilot      # 場面の元 (E1 の事象)
+screen_config: configs/cold_regen/prius_screen.yaml
+r6_dir: out/cold_regen/20261127_r6_tum_i3_physics              # i3 の暖かい基準の曲線 (ax_ref・T_ref・Paux_ref) と k
+power_model_fit_speed_kmh: [10.0, 70.0]                        # モーター側の電力 = a·|T|·v + b (r13 と同じ)
+
+scene_filter:                  # 場面の条件 (r11 の E1 から)
+  v0_kmh: [30.0, 70.0]
+  min_lead_frac: 0.8
+  end: brake                   # Prius の運転者がその後ブレーキを踏んだ
+  pre_s: 3.0                   # 離す時刻の探索に使う、t0 の前の長さ
+  post_s: 8.0                  # t1 の後の最大の長さ (追従に入るまで)。先行車の距離の欠けが続くところで切る
+  min_post_s: 2.0              # 切った後も t1 の後にこれだけ残ること
+  max_abs_yaw_dps: 5.0         # 直線の場面だけ
+  max_gap_jump_m: 3.0          # 先行車のトラックの連続 (0.1 s ごとの距離の跳び)
+  max_interp_samples: 2        # 先行車の距離の欠けを線形に埋める最大の連続 (それより長い欠けは場面から除く。埋めた数は記録)
+  grade_smooth_s: 1.0          # 勾配の成分 g·sinθ = ACCEL_X − dv/dt の平滑
+
+driver:                        # 運転者の操作の仮定 (データからではない)
+  release_rule: match_prius_min_gap   # 暖かい i3 型が回生だけで先行車の速度に合うとき、最小の車間が Prius のその事象の最小の車間 g* になるように離す
+  release_match_tol_m: 1.0
+  reaction_s: [1.0, 1.5, 2.0, none]  # 低温の i3 型の運転者が、減速の不足に気づいてブレーキを踏むまで (補わない区間)。none = 気づかず補わない (上限の側)
+  brake_rule: reach_planned_gap      # 気づいた後: 暖かい i3 型が計画した最小の車間 g* で先行車の速度に合うのに要る減速 a_req = (v − v_lead)²/(2·(gap − g*)) + 先行車の減速
+  brake_max_decel_mps2: 3.0          # ブレーキの減速の上限 (仮定。これを超える a_req は出さず、車間が g* より詰まる)。要った減速は上限で切る前の値を記録
+  min_gap_for_areq_m: 2.0      # 必要な減速度 a_req の止まる車間
+
+cold:                          # 低温の i3 型 (r12・r13 の場面)
+  p_bat_kw: [11.0, 18.0]       # 11 kW は 1 走行 (B38) の値
+  aux_kw: 1.4                  # 上限が効いた事象の補機の中央値 (r13 review_checks.txt)
+  k_factor: {model: 1.0, observed: 0.35}
+  onset_delay_s: 0.0           # 上限が効いた事象では離した直後から効く (r13 の確認 A3)
+  observed_max_s: 5.0          # i3 のモデルが観測で確かめられている長さ。これを超える部分は外挿と表示
+
+video:
+  main: {p_bat_kw: 18.0, k: model, reaction_s: 1.5}
+  pick_quantiles: [0.5, 0.9]   # 車間の差 (反応の終わり) の分位に最も近い場面
+  add_no_reaction: {p_bat_kw: 11.0, k: model, reaction_s: none}   # 90 % 点の場面を、強い制限・気づかず補わない条件 (上限の側) でも描く
+  fps: 10
+  view_back_m: 70.0
+  view_front_m: 15.0
+  car_len_m: 4.5
+  car_w_m: 1.8

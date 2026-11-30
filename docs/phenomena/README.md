@@ -15,7 +15,7 @@
 | 段差・くぼみ・荒れた路面による異常振動 | [vibration.md](vibration.md) | 進行中 | E |
 | 横風・突風 | [crosswind.md](crosswind.md) | 進行中 | F |
 | ブレーキフェード | [brake_fade.md](brake_fade.md) | 調査中 | G |
-| 低温時の回生制限 | [cold_regen.md](cold_regen.md) | 未着手 | (未登録) |
+| 低温時の回生制限 | [cold_regen.md](cold_regen.md) | 調査中 | (未登録) |
 | ハイドロプレーニング | [hydroplaning.md](hydroplaning.md) | 未着手 | (未登録) |
 
 ## 2. 現象 × 工程の文書
@@ -29,7 +29,7 @@
 | 異常振動 | `vibration_longtail_poc` | `offroad_vibration_datasets` | `vibration_locate_candidates`、`vibration_near_miss_candidates`、`offroad_tartandrive2_poc`、`offroad_tartandrive2_candidates` | `vibration_fullcar_model`、`vibration_physics_validation`、`vibration_pavement_site19`、`offroad_tartandrive2_verification` | `vlm_road_review`、`offroad_tartandrive2_review` | `vibration_poc_final_summary` |
 | 横風 | `crosswind_civic_feasibility` | `zod`、`zod_full_plan`、`zod_full_inventory`、`zod_download`、`zod_download_images`、`physical_ai_av`、`comma1M`、`crosswind_wind_data`、`zod_wind_sources_amv_era5` | `zod_signals`、`zod_time_alignment`、`zod_event_time_fix`、`zod_full_screening` | `zod_drive_validation` | `zod_weather_poc`、`zod_full_weather` | — |
 | フェード | `brake_fade_feasibility` | `brake_fade_datasets`、`brake_fade_datasets_round2` | `brake_performance_rav4`、`brake_fade_risk_index` | `udacity_hmb_brake`、`brake_fade_safety` | — | — |
-| 低温時の回生制限 | — | — | — | — | — | — |
+| 低温時の回生制限 | (カード。詳細は S1 の成果物 `reports/ca/ai_dev_structure/eval/results/120b07/t1_cold_regen.md`) | `comma_car_segments`、`tum_bmw_i3` | `tum_bmw_i3` (信号の検証)、`cold_regen_prius_signals`、`cold_regen_prius_screen` (候補の抽出の設計) | `cold_regen_tum_physics` | — | — |
 | ハイドロプレーニング | — | — | — | — | — | — |
 
 (名前はすべて `docs/<名前>.md`。1 つの文書が複数の工程にまたがるときは、主な工程に置いた)

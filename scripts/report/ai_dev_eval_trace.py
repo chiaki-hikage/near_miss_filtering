@@ -46,7 +46,8 @@ def user_text(r: dict) -> str | None:
         return None
     c = r["message"]["content"]
     t = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if x.get("type") == "text")
-    t = t.strip()
+    # IDE (VS Code) が発言の前に付ける添付 (開いているファイル・選択範囲) を除く
+    t = re.sub(r"<(ide_opened_file|ide_selection)>.*?</\1>", "", t, flags=re.S).strip()
     if t.startswith("<pasted_content"):          # 貼り付けた依頼文
         t = re.sub(r"</?pasted_content[^>]*>", "", t).strip()
     return t if t and not t.startswith("<") else None

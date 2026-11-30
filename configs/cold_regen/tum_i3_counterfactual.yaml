@@ -1,0 +1,30 @@
+# TUM の BMW i3: 暖かい走行のアクセルを離した事象に、低温時の回生の上限を当てた反実仮想 (scripts/cold_regen/tum_counterfactual.py)
+# 根拠: out/cold_regen/20261130_r12_tum_i3_regen_limit_model/README.md (physics-reviewer の結果の確認を反映)
+# 「運転者がブレーキで補わない仮定の物理の量」であり、危険度ではない。
+
+physics_config: configs/cold_regen/tum_i3_physics.yaml   # 事象の切り方 (seg_ok) は r6 と同じ
+r6_dir: out/cold_regen/20261127_r6_tum_i3_physics
+r12_dir: out/cold_regen/20261130_r12_tum_i3_regen_limit_model
+
+events:
+  v0_kmh: [30.0, 90.0]         # 離した時刻の車速の範囲 (基準の曲線は ≤ 92.5 km/h)
+  min_duration_s: 2.0
+  warm_min_tb_c: 15.0          # 当てる事象: 電池の温度 ≥ 15 °C、補機の列がある
+  unlimited_min_rT: 0.95       # 当てる事象: 上限が効いていない (r_T の中央値 ≥ 0.95、立ち上がりの 0.6 s の後)
+  rise_time_s: 0.6
+
+power_model:                   # モーター側の電力 = a·|T|·v + b (暖かい基準 A+B の 10〜70 km/h から当てはめる。経験の曲線)
+  fit_speed_kmh: [10.0, 70.0]
+
+scenes:                        # 電池の側の回生の上限 [kW]。走行の単位の値 (r12 review_checks.txt)。温度の式では与えない
+  - {name: "強い制限 (B38 相当、0〜2 °C)", p_bat_kw: 11.0}
+  - {name: "上限が効いた走行の中央値 (4〜8 °C が中心)", p_bat_kw: 18.0}
+  - {name: "軽い制限 (B01・B14・B37 相当、8〜11 °C)", p_bat_kw: 40.9}
+
+k_values:                      # 減速の不足 Δa = k·ΔT [(m/s²)/Nm]。r6 の駆動の側の k と、観測に合わせた 0.35 倍 (r6 で Δax ≈ 0.35·k·ΔT)
+  model_k_drive: 1.0
+  observed_0.35: 0.35
+onset_delay_s: [0.0, 2.0]      # 上限が効き始めるまでの遅れ (r6: 寒い層の r_T は 0〜2 s で 0.97〜0.98、3 s で 0.77)
+report_at_s: [3.0, 5.0]
+n_example_figures: 3
+seed: 0

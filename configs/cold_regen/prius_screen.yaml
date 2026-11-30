@@ -1,0 +1,60 @@
+# TOYOTA_PRIUS の種類 2 の候補の抽出 (cold_regen)。設計: docs/cold_regen_prius_screen.md (r2)
+# 信号の定義は configs/cold_regen/prius_signals.yaml を読み、ここで足す信号だけを書く。
+# 数値はすべて仮の値 (試しの分布で決め直す)。根拠は各行の注記。
+
+signals_config: configs/cold_regen/prius_signals.yaml
+
+extra_signals:       # 既存の configs/vehicles/toyota_prius.yaml と同じ定義 (validated: false)。試しで整合を確かめる
+  CRUISE_ACTIVE: {can_id: 466, bus: 0, start_bit: 5, length: 1}      # 0x1D2 PCM_CRUISE。r10 で整合
+  YAW_RATE:      {can_id: 36,  bus: 0, start_bit: 1, length: 10, factor: 0.244, offset: -125.0}   # 0x24 KINEMATICS (deg/s)
+  STEER_ANGLE:   {can_id: 37,  bus: 0, start_bit: 3, length: 12, signed: true, factor: 1.5}      # 0x25 (deg、端数の信号は使わない)
+  ABSACT:        {can_id: 550, bus: 0, start_bit: 59, length: 1}     # 0x226 VSC1F06 (toyota_2017_ref_pt)
+  VSCACT:        {can_id: 550, bus: 0, start_bit: 36, length: 1}
+
+pilot:
+  n_vehicles: 20
+  min_segments_per_vehicle: 50     # 台あたりの中央値が 50。基準の事象を多く取るため
+  seed: 0
+
+grid_hz: 10.0
+smooth_s: 0.5                      # 車速の微分の平滑 (r7 と同じ)
+max_hold_s: 1.5
+skip_segment_start_s: 0.5          # 始動の直後の加速度の無効値 (カード §8)
+
+e1:                                # アクセルを離した区間
+  min_start_speed_kmh: 20.0
+  min_speed_kmh: 10.0              # 停止の直前の回生の絞りを除く
+  max_window_s: 8.0
+  min_window_s: 1.0
+  cruise_guard_s: 1.0              # t0 の前のこの時間も ACC が作動していないこと
+  max_abs_yaw_dps: 5.0             # 旋回の除外 (仮。60 km/h で横 1.5 m/s² 程度)
+  brake_follow_s: 3.0
+  tau_bins_s: [0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 5.0, 8.01]
+  tau_ss_rule:                     # 定常の始まり τ_ss: FDRVREAL の τ の区切りの中央値が、3〜8 s の値から tol_n 以内になる最初の区切り
+    settled_from_s: 3.0
+    tol_n: 50.0
+  lag_pre_s: [-1.0, -0.2]          # 遅れの見積もり: 離す前の平均の窓
+  lag_post_s: [2.0, 3.0]           # 離した後の平均の窓
+  lag_min_drop_n: 200.0
+
+e2:                                # ブレーキの区間 (試しでは S4 と要約だけ)
+  min_speed_kmh: 10.0
+
+baseline:
+  min_rows_per_tau_bin: 10         # 基準の当てはめに要る (事象 × τ の区切り) の行の数
+  min_events_for_quantile: 59      # 1 − 0.95^n ≥ 0.95 (設計 §5)
+  poly_deg: 2                      # a_base(v) = p0 + p1·v + p2·v² (τ の区切りごと)
+
+candidate:
+  anom_quantile: 0.95
+  floor_mad_k: 3.0                 # 下限 (a): 同じ車の D_ss の MAD × k
+  floor_phys_frac: 0.4             # 下限 (b): ΔF/|F_base| ≥ これ (D = 0.10 m/s² が約 4 割に当たる)
+  floor_rule: both                 # mad / phys / both / either
+  ttc_max_s: 4.0                   # 層 4: 先行車があり最小の TTC がこれ未満、または E1 がブレーキで終わる
+  lead_max_lat_m: 1.5
+  stop_decel_assumed_mps2: 3.0     # 停止までの距離の増分の見積もりの仮定の減速度 a_b (図に書く)
+  baseline_bias_mps2: 0.03         # 基準の偏りの見積もり b (誤差の帯 ½·b·T²)。試しで経験的な値と並べる
+  random_seed: 1
+  max_figures: 30
+  fig_pre_s: 3.0
+  fig_post_s: 5.0

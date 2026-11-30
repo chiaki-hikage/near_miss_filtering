@@ -1,0 +1,41 @@
+# TUM の BMW i3 での物理の整合 (scripts/cold_regen/tum_physics.py) のパラメータ。
+# 設計: docs/cold_regen_tum_physics.md §2 (physics-reviewer の設計の確認 2026-11-27 を反映)。
+# 「data」= データで決めた値 (決め方を併記)、「仮」= 確かめのための仮の値。
+
+rows:
+  min_speed_kmh: 10.0        # 仮 (信号の検証と同じ)
+  throttle_max_pct: 0.0      # アクセル 0 = 最大の回生の要求
+  min_regen_torque_nm: 5.0   # 仮 (-T > 5 Nm を回生とみなす)
+  max_segment_s: 15.0        # data: アクセル 0 の区間のうち、駆動 (T > 5 Nm) を含む長い区間 (中央値 196〜315 s) はアクセルを使わない走行
+                             # (クルーズ制御の可能性) で、離した事象ではない。区間の長さ 15 s 以下、かつ
+  max_drive_frac: 0.0        # 区間の中に T > 5 Nm の行が無いもの (この割合以下) だけを使う。回生の信号はこの区間で 0 だった (確かめに使うだけ)
+  rise_time_s: 0.6           # data: 暖かい行 (>20 °C) で、離してからの経過時間ごとの -T の中央値が一定値 (-83.5 Nm) に届く時間 (2026-11-27)
+
+layers:
+  temp_edges_c: [-9, 10, 20, 40]   # 検定は 3 層まで (≤10・10〜20・>20)。図は 1 °C の連続で描く
+  warm_min_c: 20.0                  # 基準の層 (>20 °C)
+  main_min_speed_kmh: 30.0          # 主な問いの車速。暖かい基準の -T は車速によらず一定 (log の傾き 0.05) で折れ点 v* がデータに無いので、
+                                    # 冷えた層で -T が車速とともに下がり始める 30 km/h 以上を主にする (data、下調べの傾き -0.55)
+  soc_overlap_quantiles: [0.05, 0.95]  # SoC の範囲: B の温度の各層の 5 % 点の最大 〜 95 % 点の最小 (data。スクリプトが計算して記録)
+  soc_overlap_min_trips: 5             # 走行がこれより少ない層は、SoC の重なりの計算に入れない (B の >20 °C は 1 走行)
+
+reference:
+  speed_bin_kmh: 5.0         # 仮 (基準の曲線の刻み)
+  min_rows_per_bin: 50       # 仮
+  series_main: B             # 基準は B の暖かい走行を主に、A+B の暖かい走行を補助に並べる
+  min_ref_trips: 5           # 暖かい B の走行がこれより少なければ、A+B を主にして記録する
+
+events:
+  min_start_speed_kmh: 30.0  # 層 3 の事象 (アクセルを離した事象)
+  window_end_s: 3.0          # 平均の窓: 立ち上がりの後 (rise_time_s) から、離してから 3 s まで
+  min_window_s: 2.0          # 窓がこれより短い事象は数えない
+  min_dv_frac_for_slope: 0.10   # 事象の中で車速が 1 割以上変わるときだけ、log の傾きを出す
+  k_side: drive              # data: 回生の側の行はほとんどが頭打ち (-84 Nm) で T がばらつかず、k が決まらない
+                             # (r5: k 0.034・切片 -1.07)。駆動の側 (T > 5 Nm、アクセル ≥ 10 %) の k を使い、回生の側の値は並べて記録する
+  friction_resid_mps2: -0.15    # 残差 (Δax - k·ΔT) がこれより負なら、摩擦の混入の候補 (カード §5 の 1 件ごとの下限)
+
+tests:
+  n_boot: 2000
+  n_perm: 5000
+  seed: 0
+  within_trip_min_rise_c: 3.0   # 仮: 走行の中で電池の温度が 3 °C 以上上がった走行で、前半と後半を比べる

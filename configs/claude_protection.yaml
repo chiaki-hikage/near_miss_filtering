@@ -20,6 +20,8 @@ protected_write:            # 書き込み禁止 (Bash は Sandbox の denyWrite
   - data/offroad/tartandrive2/fetch_manifest_attempt1.csv
   - data/offroad/tartandrive2/fetch_manifest_dry.csv
   - data/physical_ai_av
+  - data/comma_car_segments_bolt           # 2026-11-28 取得 (HF commaCarSegments の CHEVROLET_BOLT_EUV 200 セグメント、MIT)。記録は _fetch_log.csv
+  - data/tum_bmw_i3                        # 2026-11-27 ユーザーが取得 (IEEE DataPort、CC BY 4.0)。記録は _fetch_log.csv
   - data/udacity_ch2
   - data/zod_weather
   # 人手の評価ラベル (作り直せない)

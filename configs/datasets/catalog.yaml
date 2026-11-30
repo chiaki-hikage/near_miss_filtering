@@ -29,7 +29,7 @@ datasets:
     license: MIT (Hugging Face のデータセットの表記。2026-11-27 の dataset-scout の調査)
     internal_use: ok   # 2026-11-27 にユーザーが利用可と判断
     access: public
-    local: [raw_data/comma_car_segments]
+    local: [raw_data/comma_car_segments, data/comma_car_segments_bolt]   # 後者は CHEVROLET_BOLT_EUV の 200 セグメント (2026-11-28、cold_regen の試験取得)
     scope: 188,883 セグメント (実測)、230 車種キー。手元で処理したのは Toyota 4 車種 × 2,000
     signals: {speed: o, accel_long: o, accel_lat: o, yaw_rate: o, steer_angle: o, wheel_speed_4: o,
               brake_pressure: o, brake_temp: "?", pedal: "?", gnss: x, video_front: x, radar_lead: "?",

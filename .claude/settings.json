@@ -19,6 +19,7 @@
         "./data/comma2k19_civic",
         "./data/comma2k19_civic_video",
         "./data/comma2k19_demo",
+        "./data/comma_car_segments_bolt",
         "./data/offroad/tartandrive2/bags",
         "./data/offroad/tartandrive2/kitti",
         "./data/offroad/tartandrive2/meta",
@@ -36,7 +37,8 @@
         "./out/chunk1/review_next.md",
         "./pyproject.toml",
         "./uv.lock",
-        "./requirements.txt"
+        "./requirements.txt",
+        "./data/tum_bmw_i3"
       ]
     },
     "credentials": {
@@ -114,6 +116,7 @@
       "Edit(/data/comma2k19_civic/**)",
       "Edit(/data/comma2k19_civic_video/**)",
       "Edit(/data/comma2k19_demo/**)",
+      "Edit(/data/comma_car_segments_bolt/**)",
       "Edit(/data/offroad/tartandrive2/bags/**)",
       "Edit(/data/offroad/tartandrive2/kitti/**)",
       "Edit(/data/offroad/tartandrive2/meta/**)",
@@ -132,6 +135,7 @@
       "Edit(/pyproject.toml)",
       "Edit(/uv.lock)",
       "Edit(/requirements.txt)",
+      "Edit(/data/tum_bmw_i3/**)",
       "WebFetch(domain:dropbox.com)",
       "WebFetch(domain:*.dropbox.com)",
       "WebFetch(domain:dropboxusercontent.com)",

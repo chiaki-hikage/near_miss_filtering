@@ -1,0 +1,43 @@
+# TUM の BMW i3 の信号の検証 (scripts/validate/validate_tum_i3_signals.py) のパラメータ。
+# 判定の閾値ではなく、確かめるための区間の選び方。現象の指標・閾値は別に決める (candidate-screen)。
+
+time:
+  nominal_dt_s: 0.1          # 列 Time の刻み (先頭の行で見た値)。ずれの判定に使う
+  gap_factor: 1.5            # nominal_dt の何倍を超えたら欠けとみなすか
+
+smoothing:
+  window_s: 1.0              # 車速の微分と前後加速度を比べる前の移動平均の幅
+
+accel_check:
+  min_speed_kmh: 5.0         # 停車中を除く
+  max_lag_s: 2.0             # 前後加速度と車速の微分の時刻のずれを探す範囲
+
+grade_check:
+  min_speed_kmh: 20.0        # 標高の微分で勾配を作るときの下限 (低速では距離が短い)
+  baseline_m: 100.0          # 勾配を作る距離の基線
+
+power_check:
+  min_speed_kmh: 10.0
+  drive_throttle_min_pct: 10.0   # 駆動の区間: アクセルがこれ以上
+  coast_throttle_max_pct: 0.0    # アクセルを離した区間: アクセルがこれ以下
+
+liftoff:
+  min_speed_kmh: 30.0        # アクセルを離した事象の数を数えるときの車速の下限
+  window_s: [1.0, 3.0]       # 離してからこの範囲の平均を見る (立ち上がりを除く)
+
+battery_temp_bins_c: [-5, 5, 10, 15, 20, 25, 35]
+
+# --- physics-reviewer (2026-11-27) の確認 S1〜S4 (scripts/validate/check_tum_i3_power_grade.py) ---
+power_model:                 # S1: P + P_aux を [T·v, T², v, v², 1] に当てはめる
+  speed_bins_kmh: [10, 30, 50, 80, 200]
+  max_lag_s: 1.0
+standstill:                  # S2
+  max_speed_mps: 0.1
+  min_duration_s: 3.0
+  grade_half_baseline_m: 50.0
+stop_segments:               # S3: 停車から次の停車まで
+  min_length_m: 200.0
+coherence:                   # S4
+  min_speed_kmh: 20.0
+  band_hz: [0.5, 5.0]
+  nperseg: 256

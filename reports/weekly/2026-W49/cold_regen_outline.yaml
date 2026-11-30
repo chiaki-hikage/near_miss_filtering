@@ -1,0 +1,84 @@
+# 低温時の回生制限の報告。5 枚 (2026-11-30、構成はユーザーの案を叩き台にした)
+# 作り方: .claude/skills/weekly-slides/SKILL.md。設定は既定 (configs/report_weekly.yaml)
+#   uv run python scripts/report/cold_regen_slides_figs.py --out reports/weekly/2026-W49/cold_regen_fig   (合意のあとに作る)
+#   uv run --extra report python scripts/report/build_weekly_pptx.py reports/weekly/2026-W49/cold_regen_outline.yaml \
+#       --out reports/weekly/2026-W49/cold_regen_2026-W49.pptx
+
+week: 2026-W49
+title: 低温時の回生制限
+header: "低温時の回生制限 進捗報告  |  2026-11-30"
+period_start: 2026-11-27
+period_end: 2026-11-30
+
+slides:
+  - title: データセットの比較
+    message: 温度・回生・先行車がそろうデータは無く、i3 で機構、Prius で場面を見る
+    visual:
+      table:
+        - [データ, 電池の温度, 回生の量, ブレーキ, 先行車, 使い方]
+        - [TUM BMW i3 (1 台・冬 38 走行), ○, ○ トルク・電流, ×, ×, 温度と回生の上限 (機構)]
+        - [commaCarSegments Prius (244 台), ×, △ ECU の駆動力, ○ 摩擦力・ペダル, ○ レーダー, 候補の抽出と場面]
+        - [commaCarSegments Bolt EUV (200 件), ×, × (1/200 件), △ ペダル, × 印だけ, 使わない]
+      widths: [2.6, 0.9, 1.5, 1.4, 1.1, 2.0]
+    notes:
+      - "映像はどれにも無い。Prius は日付・外気温も無く、原因を特定できない"
+      - "Prius の試し (20 台・628 事象): 回生の不足は最大 19 %、候補 0 件"
+      - "i3 の値は Prius に当てはめない。例外は 4 枚目の仮想の場面だけ"
+    evidence:
+      - docs/phenomena/cold_regen.md
+      - docs/tum_bmw_i3.md
+      - docs/cold_regen_prius_signals.md
+      - out/cold_regen/20261130_r11_prius_screen_pilot/
+
+  - title: 電池の温度と回生の低下 (TUM i3)
+    message: 電池 5 ℃ 未満では回生トルクが約半分に下がる走行が多い
+    visual:
+      image: reports/weekly/2026-W49/cold_regen_fig/fig2_temp_regen.png
+    notes:
+      - "比は暖かい走行 (>20 ℃) の基準に対する値。上限が効くと 3〜5 割落ちる"
+      - "外気温・SoC・車速を除いた偏相関 0.60 で整合 (原因の確定ではない)"
+      - "5 ℃ 未満は 3 走行だけ。SoC 別の低下は判定できない"
+    evidence:
+      - docs/cold_regen_tum_physics.md
+      - out/cold_regen/20261127_r6_tum_i3_physics/
+      - out/cold_regen/20261130_r12_tum_i3_regen_limit_model/
+
+  - title: 補償が無い場合の距離への影響 (TUM i3 のモデル)
+    message: 補わなければ余分に進む距離は数 m、止まるまで続けば数十 m に及ぶ試算
+    visual:
+      image: reports/weekly/2026-W49/cold_regen_fig/fig3_distance.png
+    notes:
+      - "左: 暖かい 36 事象に上限を当てた反実仮想 (次の操作まで、中央値 3.1 s)"
+      - "右: 離したまま止まるまで (平らな道)。観測の範囲 (5 s) を超える外挿"
+      - "濃い色は観測に合わせた換算、薄い色はモデル。ブレーキで補わない仮定"
+    evidence:
+      - out/cold_regen/20261130_r13_tum_i3_counterfactual/
+      - out/cold_regen/20261130_r17_tum_i3_coast_stop_v2/
+
+  - title: ヒヤリハットの仮想の場面 (CG)
+    message: 同じ車間で離しても、低温で気づくのが遅れると車間 0.3 m まで詰まる
+    visual:
+      image: reports/weekly/2026-W49/cold_regen_fig/fig4_cg.png
+    notes:
+      - "先行車は Prius のレーダーの記録。自車は i3 のモデルの仮想の車 (CG)"
+      - "気づくまでの時間 3.4 s は、最小の車間が約 0.5 m になるよう選んだ仮定"
+      - "最小の車間は外挿の範囲 (5 s 以降)。危険度の評価ではない。動画は r16"
+    evidence:
+      - out/cold_regen/20261130_r16_prius_i3_driver_view_v2/
+      - out/cold_regen/20261130_r14_prius_i3_virtual_scene/
+
+  - title: まとめと今後の方針
+    message: 低温の回生の低下は i3 で整合、実際のリスク場面はまだ見つかっていない
+    visual:
+      table:
+        - [項目, 分かったこと, 今後 (案)]
+        - [機構 (i3), 低温で回生の上限が下がる (整合)。上限は走行で約 2 倍違う, 減速の側はブレーキの信号のあるデータで再開]
+        - [リスク場面 (Prius), 試し 20 台で候補 0 件。ブレーキ時の回生に上限が見える, "全体 8,310 件を流し、回生の上限の包絡を見る"]
+        - [可視化, 仮想の場面と CG の動画を作った, 運転者の仮定と外挿を physics-reviewer で確認]
+        - [データ, 温度・回生・先行車がそろうデータが無い, 寒冷地の EV の走行データを探す]
+      widths: [1.6, 4.2, 3.6]
+    notes:
+      - "今後の項目はすべて案。データの探索・全体の処理は、取得・処理の量を示してから決める"
+    evidence:
+      - docs/phenomena/cold_regen.md
+      - claude-progress.md

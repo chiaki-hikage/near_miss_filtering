@@ -1,0 +1,10 @@
+# 運転者目線の合成の映像 (CG) 第 2 版: 暖かいときと、低温で「衝突ぎりぎり」になる条件の 2 画面 + 回生の時系列
+# scripts/cold_regen/prius_i3_driver_view_v2.py。動きの仮定は r14・r15 と同じ (configs/cold_regen/prius_i3_virtual_scene.yaml)
+# 実際の映像ではない。危険度の評価ではない。
+
+base_config: configs/cold_regen/prius_i3_driver_view.yaml   # 場面・カメラ・ブレーキの仮定 (r15 と同じ)
+near_miss:                     # 低温の画面の運転者が不足に気づくまでの時間を、低温の最小の車間がこの値になるように探す
+  target_min_gap_m: 0.5
+  reaction_search_s: [2.0, 4.0]
+  step_s: 0.05
+t_after_min_gap_s: 2.0         # 最小の車間の後、この長さで映像を終える
