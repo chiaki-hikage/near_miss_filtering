@@ -1,0 +1,15 @@
+# ZOD の雨の高速の危険な条件の場面 (種類 C) の動画。scripts/hydroplaning/zod_risk_videos.py
+# ハイドロプレーニングの発生は確認されていない (挙動の指標は普段の範囲)。動画の上にもそう出す
+review: configs/hydroplaning/zod_rain_review.yaml
+water: out/hydroplaning/20261202_r11_zod_short_window/water_vs_behaviour_ai.csv
+img_roots: [data/zod_rain_images/sequences, raw_data/zod/sequences]
+scenes:   # 場面の説明は映像の AI の暫定の目視 (out/hydroplaning/20261202_r11_zod_short_window/README.md)
+  - {id: "000734", title: "多量の水しぶきの中、115 km/h でトラックを追い越す", focus_s: [12, 16]}
+  - {id: "000774", title: "トラックの横で多量の水しぶき (約 100 km/h)", focus_s: [6, 8]}
+  - {id: "000775", title: "前の車の水しぶきの中を近い距離で追従 (95 km/h)", focus_s: [4, 14]}
+  - {id: "000737", title: "わだちに水が光る路面を 116 km/h で走行", focus_s: [14, 16]}
+  - {id: "000912", title: "強い雨の工事区間で車線が狭まる", focus_s: [8, 10]}
+  - {id: "000733", title: "濡れた路面で 126 km/h のまま車線変更", focus_s: [0, 2]}
+width: 1280
+fps_note: フレームの UTC の間隔のまま (約 10 Hz、実時間)
+font: "/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc"

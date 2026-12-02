@@ -30,6 +30,9 @@ signals:
   ENG_TORQUE:   {can_id: 167, start_bit: 22, length: 10, factor: 1.0, offset: -509, unit: Nm}    # Motor_11 MO_Mom_Ist_Summe
   ACCEL_PEDAL:  {can_id: 289, start_bit: 12, length: 8,  factor: 0.4, unit: "%"}                 # Motor_20 MO_Fahrpedalrohwert_01
   QUATTRO:      {can_id: 914, start_bit: 13, length: 1}                          # ESP_07 ESP_Quattro_Antrieb
+  GEAR_POS:     {can_id: 958, start_bit: 20, length: 4}                          # Motor_14 MO_Gangposition (値の表なし。番号の意味は未確認)
+  GEAR_TARGET:  {can_id: 173, start_bit: 60, length: 4}                          # Getriebe_11 GE_Zielgang (値の表なし)
+  TSK_STATUS:   {can_id: 288, start_bit: 24, length: 3}                          # TSK_06 TSK_Status (VAL_: 2 enabled・3 regulating・4 accel_pedal_override)
 check:
   hi_speed_kmh: 70        # 高速の区間 (前輪の平均)
   wiper_on_frac: 0.2      # セグメントの中でワイパーが動いていた割合がこれ以上を「ワイパーあり」(仮)
