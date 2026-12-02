@@ -1,0 +1,26 @@
+# ZOD Sequences から、雨の中の高速のシーケンスを選ぶ (ハイドロプレーニング、種類 B・C の候補の入口)
+# scripts/hydroplaning/zod_rain_select.py。降水の観測は道路の水の真値ではない (近くの観測所の値)。閾値は仮 (結果を見る前に置いた)
+inventory: out/zod/full_inventory/20261112_r2/sequences.csv
+image_archives:              # 前方画像のアーカイブ (Dropbox の分け方。docs/zod_download_images.md §1.1)。local は手元にあるもの
+  - {name: images_blur_000000_000490.tar.gz, from: 0, to: 490, local: false}
+  - {name: images_blur_000491_000981.tar.gz, from: 491, to: 981, local: true}
+  - {name: images_blur_000982_001472.tar.gz, from: 982, to: 1472, local: false}
+high_speed_kmh: 70           # OXTS の車速の中央値 (20 s の中) がこれ以上を「高速」
+countries: [SE, DE]          # 降水の観測を使う国 (SMHI・DWD)。ほかの国は映像だけで判断する
+radius_km: 25
+max_stations_per_seq: 3
+fetch_max_mb_per_file: 30
+fetch_max_total_mb: 400
+smhi:
+  base: https://opendata-download-metobs.smhi.se/api/version/1.0
+  param: 7                   # Nederbördsmängd, summa 1 timme (1 時間の降水量、毎正時)
+  license: "CC BY 4.0 (SMHI。configs/zod/weather.yaml と同じ)"
+dwd:
+  base: https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate
+  folder: 10_minutes/precipitation/historical
+  station_list: zehn_min_rr_Beschreibung_Stationen.txt
+  license: "CC BY 4.0 (DWD CDC。configs/zod/weather.yaml と同じ)"
+rain:                        # 仮の閾値
+  wet_prior_h: 3             # シーケンスの前 3 時間の降水量の和 (観測所ごと) を見る
+  rain_now_mm_h: 0.5         # シーケンスを含む 1 時間の降水量 (観測所の最大) がこれ以上を「降雨中」
+  wet_mm_3h: 1.0             # 前 3 時間の和がこれ以上を「路面が濡れている見込み」

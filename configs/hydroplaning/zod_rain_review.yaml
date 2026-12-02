@@ -1,0 +1,14 @@
+# ZOD の雨の高速の 17 本 (映像で濡れていたもの) の危険場面の確認 (成果物 2。VW とは独立)。scripts/hydroplaning/zod_rain_review.py
+# 基準: 同じ車の高速のシーケンス (OXTS の車速の中央値 ≥ 70 km/h) 全体の分布 (路面の状態は混ざる。多くは乾いた路面と推定)
+inventory: out/zod/full_inventory/20261112_r2/sequences.csv
+visual: out/hydroplaning/20261202_r2_zod_rain_select/visual_check_ai.csv
+seq_root: raw_data/zod/sequences
+img_roots: [data/zod_rain_images/sequences, raw_data/zod/sequences]
+high_speed_kmh: 70
+smooth_s: 0.2                 # 舵角・ヨーの均し
+steer_delay_s: 0.06           # 舵角 → ヨーの遅れ (docs/zod_signals.md の相互相関)
+yaw_tau_s: 0.1                # 予測のヨーの 1 次遅れ (仮)
+min_speed_kmh: 50             # この車速以上の区間だけで指標を出す
+reversal_min_deg: 1.0         # 修正操舵: 舵角の向きの切り返しで、振れ幅がこれ以上のもの
+flag_quantile: 99             # 同じ車の基準のこの分位を超えたら「目立つ」
+frames: 6

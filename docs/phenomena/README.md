@@ -16,7 +16,7 @@
 | 横風・突風 | [crosswind.md](crosswind.md) | 進行中 | F |
 | ブレーキフェード | [brake_fade.md](brake_fade.md) | 調査中 | G |
 | 低温時の回生制限 | [cold_regen.md](cold_regen.md) | 調査中 | (未登録) |
-| ハイドロプレーニング | [hydroplaning.md](hydroplaning.md) | 未着手 | (未登録) |
+| ハイドロプレーニング | [hydroplaning.md](hydroplaning.md) | 調査中 | I |
 
 ## 2. 現象 × 工程の文書
 

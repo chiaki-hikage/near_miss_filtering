@@ -1,0 +1,34 @@
+# commaCarSegments の VW MQB 系の全量の取得 (ハイドロプレーニング、2026-12-02 にユーザーが承認: 8,457 セグメント・約 10.9 GB)
+# scripts/hydroplaning/fetch_vw_segments.py --config configs/hydroplaning/vw_full.yaml
+# 試験取得 (vw_trial.yaml) と同じ置き場。既にあるファイルは取らない。PASSAT_NMS (PQ 系) は除く
+dest: data/comma_car_segments_vw
+seed: 20261202
+one_per_dongle: false
+take_all: true               # 各キーの全セグメント (件数の指定は使わない)
+workers: 8                   # 並列のダウンロード (スレッド)
+platforms:
+  AUDI Q3 2ND GEN: 0
+  AUDI_A3_MK3: 0
+  AUDI_Q3_MK2: 0
+  SEAT_ATECA_MK1: 0
+  SKODA KAROQ 1ST GEN: 0
+  SKODA_KAMIQ_MK1: 0
+  SKODA_KAROQ_MK1: 0
+  SKODA_KODIAQ_MK1: 0
+  SKODA_OCTAVIA_MK3: 0
+  SKODA_SUPERB_MK3: 0
+  VOLKSWAGEN ATLAS 1ST GEN: 0
+  VOLKSWAGEN_ARTEON_MK1: 0
+  VOLKSWAGEN_ATLAS_MK1: 0
+  VOLKSWAGEN_CRAFTER_MK2: 0
+  VOLKSWAGEN_GOLF_MK7: 0
+  VOLKSWAGEN_JETTA_MK7: 0
+  VOLKSWAGEN_PASSAT_MK8: 0
+  VOLKSWAGEN_POLO_MK6: 0
+  VOLKSWAGEN_TAOS_MK1: 0
+  VOLKSWAGEN_TIGUAN_MK2: 0
+  VOLKSWAGEN_TOURAN_MK2: 0
+  VOLKSWAGEN_TRANSPORTER_T61: 0
+  VOLKSWAGEN_TROC_MK1: 0
+license: MIT (Hugging Face のデータセットの表記)
+terms_checked: 企業内の研究で利用可 (カタログ commaCarSegments、2026-11-27 にユーザーが判断)。全量の取得は 2026-12-02 にユーザーが承認

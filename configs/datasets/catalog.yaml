@@ -29,14 +29,15 @@ datasets:
     license: MIT (Hugging Face のデータセットの表記。2026-11-27 の dataset-scout の調査)
     internal_use: ok   # 2026-11-27 にユーザーが利用可と判断
     access: public
-    local: [raw_data/comma_car_segments, data/comma_car_segments_bolt]   # 後者は CHEVROLET_BOLT_EUV の 200 セグメント (2026-11-28、cold_regen の試験取得)
+    local: [raw_data/comma_car_segments, data/comma_car_segments_bolt, data/comma_car_segments_vw]   # bolt: CHEVROLET_BOLT_EUV の 200 (2026-11-28、cold_regen)。vw: VW MQB 系 3 キーの 200 (2026-12-02、hydroplaning)
     scope: 188,883 セグメント (実測)、230 車種キー。手元で処理したのは Toyota 4 車種 × 2,000
     signals: {speed: o, accel_long: o, accel_lat: o, yaw_rate: o, steer_angle: o, wheel_speed_4: o,
               brake_pressure: o, brake_temp: "?", pedal: "?", gnss: x, video_front: x, radar_lead: "?",
               suspension_stroke: "?", ambient_temp: "?", battery_temp: "?", regen: "?", weather_obs: x}
     note: rlog に GPS が無い。手元はトヨタの 4 車種キー (RAV4 TSS2・Corolla TSS2・Prius・Highlander TSS2) の全セグメント。ハイブリッド・EV の車種を含むので、回生・電池の信号がある可能性 (未確認。S1 の調査では、opendbc で電池温度・SOC を復号できる車種は見つからず、Bolt EUV に高圧電池の電圧・電流がある)
+    note_vw: "VW MQB 系 (23 キー・8,457 セグメント、PASSAT_NMS を除く) は vw_mqb.dbc に 4 輪の輪速 (0.0075 km/h)・ワイパー (Gateway_72)・外気温・車輪ごとの ESC 介入・EPS の操舵トルクがある。試験の 200 件ですべて流れていることを確認 (輪速 100 Hz、ワイパー 10 Hz、外気温 1 Hz。out/hydroplaning/20261202_r3_vw_signal_check)。ワイパーが動いていたのは 21 件、うち高速 7 件。全量 8,457 件 (11.2 GB) を 2026-12-02 に取得 (curl、失敗 0)。試験取得の 79 件は取得が途中で切れていたので取り直した (data/comma_car_segments_vw_refetch。元データの欠けではない)。縦加速度 ESP_Laengsbeschl は輪速の微分と傾き 1.00・相関 0.985 で整合。ESP_Quattro_Antrieb は強い加速での前後の輪速の比の動きと整合 (4 輪駆動の印と推定、個々の仕様は未確認)。有効な観測 141 h、ワイパー × 高速 3.7 h (out/hydroplaning/20261202_r7_vw_screen)。位置・映像なし"
     docs: [comma_car_segments, sideslip_filter, l1_filter]
-    phenomena: [can_maneuver, slip]
+    phenomena: [can_maneuver, slip, hydroplaning]
 
   comma1M:
     source: Hugging Face commaai/comma1M
@@ -73,12 +74,12 @@ datasets:
     access: user_terminal
     local: [raw_data/zod]
     scope: Sequences full のうち 177 走行を解析 (docs/zod_full_screening.md)。欧州
-    signals: {speed: o, accel_long: o, accel_lat: o, yaw_rate: o, steer_angle: "?", wheel_speed_4: "?",
+    signals: {speed: o, accel_long: o, accel_lat: o, yaw_rate: d, steer_angle: o, wheel_speed_4: x,
               brake_pressure: d, brake_temp: "?", pedal: d, gnss: o, video_front: o, radar_lead: "?",
-              suspension_stroke: "?", ambient_temp: "?", battery_temp: "?", regen: "?", weather_obs: d}
-    note: ブレーキは on/off だけ。気象は外部の観測 (DWD・SMHI) と突き合わせる。取得はユーザーが別のターミナルで行う
+              suspension_stroke: "?", ambient_temp: x, battery_temp: "?", regen: x, weather_obs: d}
+    note: ブレーキは on/off だけ。気象は外部の観測 (DWD・SMHI) と突き合わせる。取得はユーザーが別のターミナルで行う。輪速・外気温は無い (mini の列の一覧、2026-12-02 の dataset-scout。full は同じ構造と推定)。ヨーは OXTS の 50 s だけ。前方画像は ID で 3 つのアーカイブに分かれ、手元は 000491〜000981 の 1 つ。雨の高速のシーケンスは SE・DE で 77 本の見込み (降水の観測、out/hydroplaning/20261202_r2_zod_rain_select)
     docs: [zod, zod_signals, zod_full_inventory, zod_full_screening, zod_full_weather, zod_download]
-    phenomena: [crosswind]
+    phenomena: [crosswind, hydroplaning]
 
   tartandrive2:
     source: CMU AirLab
@@ -133,8 +134,9 @@ datasets:
               brake_pressure: x, brake_temp: x, pedal: x, gnss: x, video_front: o, radar_lead: "?",
               suspension_stroke: x, ambient_temp: "?", battery_temp: x, regen: x, weather_obs: x}
     note: 自動運転の用途に限り、商用・非商用とも可 (README)。派生物の配布・個人の特定は禁止。Ego Motion は anchor frame の推定値。CAN・舵角・位置・日付なし。HF のトークンが要るので、取得はユーザーが行う
+    note_hydroplaning: "README (版 26.11) は天候 (clear・rain・snow・fog)・路面 (dry・wet・snow/ice) を多様性として挙げるが、クリップごとの天候の列は手元のメタデータに無い (docs/physical_ai_av.md の列の一覧)。雨のクリップを絞るには映像の判定が要る。輪速なし (2026-12-02)"
     docs: [physical_ai_av]
-    phenomena: [crosswind]
+    phenomena: [crosswind, hydroplaning]
 
   # 検討して、今は使わないもの
   gr_cup:
@@ -160,3 +162,46 @@ datasets:
     note: 利用の可否はユーザーの判断待ち。公式の配布元に接続できなかったとき、第三者の写しは使わなかった (reports/ca/cases.md 2026-11-10)
     docs: []
     phenomena: [crosswind]
+
+  # ハイドロプレーニングの調査 (2026-12-02、dataset-scout。ユーザーと確かめて記録)
+  openlka:
+    source: OpenLKA (https://openlka.github.io/、GitHub OpenLKA/OpenLKA)
+    license: コード・DBC は MIT。データ本体は別の「OpenLKA terms」(引用・帰属、運転者・車両・人の再識別の禁止、生の映像の再配布の禁止)。商用・非商用の記載なし
+    internal_use: ask
+    access: none   # 全体は申請 (メール。所属・用途を送る)、生の rlog は機関の間の研究契約。公開のサンプルは Dropbox の共有リンク (AI は扱わない)
+    local: []
+    scope: 389.1 h (公称)、ルートのログ 322 本、62 車種・53 人、Tampa に偏る。EV が多い (Ioniq 5・EV6・Niro EV・Model 3)
+    signals: {speed: o, accel_long: "?", accel_lat: "?", yaw_rate: o, steer_angle: o, wheel_speed_4: "?",
+              brake_pressure: "?", brake_temp: "?", pedal: o, gnss: d, video_front: o, radar_lead: "?",
+              suspension_stroke: "?", ambient_temp: "?", battery_temp: "?", regen: "?", weather_obs: d}
+    note: 復号済みの CSV の信号の一覧に 4 輪の輪速は無い (生の rlog なら車種の DBC 次第)。GPS 1 Hz。天候は GPT-4o の自由文 (フレームごと)。「エッジケース 4 h」は豪雨・逸脱・掠れた線・眩しさ・急カーブの合計で、雨の件数・時間は未公表。commaCarSegments との重なりは不明
+    docs: []
+    phenomena: [hydroplaning]
+
+  nuscenes_can_bus:
+    source: Motional nuScenes (CAN bus expansion。nuscenes-devkit)
+    license: CC BY-NC-SA 4.0 (論文)。大きい企業は商用の許諾 (nuscenes@motional.com)。Terms of Use の本文は JS で読めず
+    internal_use: ask
+    access: none
+    local: []
+    scope: 約 20 s の市街地のシーン (Boston・Singapore)。雨 19.4% (公称)
+    signals: {speed: o, accel_long: o, accel_lat: o, yaw_rate: o, steer_angle: o, wheel_speed_4: o,
+              brake_pressure: d, brake_temp: x, pedal: "?", gnss: x, video_front: o, radar_lead: o,
+              suspension_stroke: x, ambient_temp: "?", battery_temp: x, regen: "?", weather_obs: d}
+    note: 輪速 100 Hz、ブレーキ圧 2 Hz、pose は推定。市街地の低速で、ハイドロプレーニングの車速域はまず無い
+    docs: []
+    phenomena: [hydroplaning]
+
+  rosap_88403:
+    source: Oklahoma State Univ. (ROSA P、https://rosap.ntl.bts.gov/view/dot/88403、2025-01-15)
+    license: Public Domain
+    internal_use: ok
+    access: public
+    local: []
+    scope: 雨天の道路 4 本の路面の計測 (MARWIS の水膜の高さ・路面温度・摩擦・車速・位置、Grip Tester、わだち・MPD・横断勾配)。DS1.pdf・DS2.xlsx・DS3.json
+    signals: {speed: o, accel_long: x, accel_lat: x, yaw_rate: x, steer_angle: x, wheel_speed_4: x,
+              brake_pressure: x, brake_temp: x, pedal: x, gnss: o, video_front: x, radar_lead: x,
+              suspension_stroke: x, ambient_temp: "?", battery_temp: x, regen: x, weather_obs: o}
+    note: 車両の運動は無い。水膜厚 × 車速の物差し (危険度の軸の仮の目安) としてだけ使える見込み。周期は未確認 (DS1.pdf)
+    docs: []
+    phenomena: [hydroplaning]

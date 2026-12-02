@@ -1,0 +1,35 @@
+# commaCarSegments VW MQB 系の信号の定義 (ハイドロプレーニングの信号の確認用)。
+# 出典: opendbc (MIT) opendbc/dbc/vw_mqb.dbc (2026-12-02 に GitHub の master から取得、data/opendbc/vw_mqb.dbc、
+#       sha256 863f8e4b1bd26b4006f43f186e42f398bc7537fbfadf0b55d0edbe5ab50c2f67)。
+# すべて Intel 表記 (@1、リトルエンディアン): start_bit は LSB の位置。sign_bit は符号の別のビット (VZ。1 で負とみなすのは仮。
+# 向きは signal-verify で確かめる)。意味は DBC の名前からで、注記 (CM_)・値の表 (VAL_) は DBC に無い。
+signals:
+  WS_HL:   {can_id: 178, start_bit: 0,  length: 16, factor: 0.0075, unit: km/h}   # ESP_19 ESP_HL_Radgeschw_02 (後左)
+  WS_HR:   {can_id: 178, start_bit: 16, length: 16, factor: 0.0075, unit: km/h}
+  WS_VL:   {can_id: 178, start_bit: 32, length: 16, factor: 0.0075, unit: km/h}   # 前左
+  WS_VR:   {can_id: 178, start_bit: 48, length: 16, factor: 0.0075, unit: km/h}
+  WIPER_FRONT:  {can_id: 987, start_bit: 27, length: 1}                          # Gateway_72 Wischer_vorne_aktiv
+  WASHER_FRONT: {can_id: 987, start_bit: 31, length: 1}                          # Waschen_vorne_aktiv
+  WIPER_ALT:    {can_id: 987, start_bit: 3,  length: 1}                          # Wischer_01_alt
+  T_OUT_BCM:    {can_id: 987, start_bit: 56, length: 8, factor: 0.5, offset: -50, unit: degC}   # BCM1_Aussen_Temp_ungef (未フィルタ)
+  T_OUT_KBI:    {can_id: 1719, start_bit: 56, length: 8, factor: 0.5, offset: -50, unit: degC}  # Kombi_02 KBI_Aussen_Temp_gef
+  BRAKE_P:      {can_id: 262, start_bit: 16, length: 10, factor: 0.3, offset: -30, unit: bar}  # ESP_05 ESP_Bremsdruck
+  DRIVER_BRAKE: {can_id: 262, start_bit: 26, length: 1}                          # ESP_Fahrer_bremst
+  ESP_EINGR_HL: {can_id: 262, start_bit: 44, length: 1}
+  ESP_EINGR_HR: {can_id: 262, start_bit: 45, length: 1}
+  ESP_EINGR_VL: {can_id: 262, start_bit: 46, length: 1}
+  ESP_EINGR_VR: {can_id: 262, start_bit: 47, length: 1}
+  ABS_ACTIVE:   {can_id: 253, start_bit: 56, length: 1}                          # ESP_21 ABS_Bremsung
+  ASR_REQ:      {can_id: 253, start_bit: 57, length: 1}                          # ASR_Anf (駆動のトラクション制御)
+  ESP_ACTIVE:   {can_id: 253, start_bit: 61, length: 1}                          # ESP_Eingriff
+  AX:           {can_id: 257, start_bit: 24, length: 10, factor: 0.03125, offset: -16, unit: m/s2}  # ESP_02 ESP_Laengsbeschl
+  AY:           {can_id: 257, start_bit: 16, length: 8,  factor: 0.01, offset: -1.27, unit: g}     # ESP_Querbeschleunigung
+  YAW:          {can_id: 257, start_bit: 40, length: 14, factor: 0.01, sign_bit: 54, unit: deg/s} # ESP_Gierrate + ESP_VZ_Gierrate
+  STEER:        {can_id: 134, start_bit: 16, length: 13, factor: 0.1, sign_bit: 29, unit: deg}    # LWI_01 LWI_Lenkradwinkel + VZ
+  EPS_TORQUE:   {can_id: 159, start_bit: 40, length: 10, factor: 1.0, sign_bit: 55, unit: cNm}    # LH_EPS_03 EPS_Lenkmoment + VZ
+  ENG_TORQUE:   {can_id: 167, start_bit: 22, length: 10, factor: 1.0, offset: -509, unit: Nm}    # Motor_11 MO_Mom_Ist_Summe
+  ACCEL_PEDAL:  {can_id: 289, start_bit: 12, length: 8,  factor: 0.4, unit: "%"}                 # Motor_20 MO_Fahrpedalrohwert_01
+  QUATTRO:      {can_id: 914, start_bit: 13, length: 1}                          # ESP_07 ESP_Quattro_Antrieb
+check:
+  hi_speed_kmh: 70        # 高速の区間 (前輪の平均)
+  wiper_on_frac: 0.2      # セグメントの中でワイパーが動いていた割合がこれ以上を「ワイパーあり」(仮)

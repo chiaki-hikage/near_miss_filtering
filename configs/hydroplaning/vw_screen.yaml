@@ -1,0 +1,28 @@
+# VW MQB 系 (8,457 セグメント) のハイドロプレーニング・雨天の異常なスリップの候補の抽出 (工程 3)。
+# scripts/hydroplaning/vw_screen.py。閾値は仮 (結果を見る前に置いた。2026-12-02)。現象カード r3 の種類 A (水は推定)・B
+signals_config: configs/hydroplaning/vw_signals.yaml
+detection_config: configs/detection.yaml   # direct_slip (既存のスリップの検出) をそのまま使う
+grid_hz: 20
+dev:                          # ハイドロプレーニング用の相対の輪速のずれ (セグメントごとの定常の巡航で較正)
+  smooth_s: 0.25              # 移動平均 (0.4 s の事象を 5 点以上)
+  thr: 0.01                   # 1% (仮。Toyota・VW の定常の巡航の 99.9% 点は 0.2〜0.4%)
+  min_duration_s: 0.2
+  min_speed_kmh: 50
+  merge_gap_s: 1.0
+  calib: {min_speed_kmh: 50, max_abs_yaw_dps: 1.0, max_abs_ax: 0.5, min_samples_s: 5}
+context:                      # 候補ごとに残す文脈 (判定には使わず、後で分ける)
+  pad_s: 1.0
+  turning_yaw_dps: 3.0        # 旋回中とみなす |ヨー|
+  accel_abs_ax: 1.0           # 加減速中とみなす |ax| (縦加速度の確かめは同じ走査で行う)
+rain:
+  wiper_on: 0.5               # その時刻のワイパーの状態
+  min_temp_c: 3.0             # 外気温 (Kombi) がこれ以下は雪・シャーベットの可能性として別に持つ
+  hi_speed_kmh: 70
+ax_check:                     # 縦加速度の確かめ: 1 s で均した ax と輪速の微分、加減速の大きい所だけ
+  smooth_s: 1.0
+  min_abs_dvdt: 0.5
+  max_lag_s: 0.5
+quattro_check:                # 強い加速 (直進) で前後の比が較正値からどれだけ動くか (前輪駆動なら前輪が先に滑る)
+  min_ax: 1.5
+  min_speed_kmh: 15
+  max_abs_yaw_dps: 2.0

@@ -1,0 +1,12 @@
+# 手元の Toyota 4 車種 (commaCarSegments) で、普段の走行の輪速の比のばらつき (spin-down・spin-up の閾値の雑音の床) を測る
+# scripts/hydroplaning/toyota_wheel_baseline.py。路面の状態は分からない (雨の区間を含みうる)。閾値は仮。
+platforms: [TOYOTA_RAV4_TSS2, TOYOTA_COROLLA_TSS2, TOYOTA_PRIUS, TOYOTA_HIGHLANDER_TSS2]
+n_segments_per_platform: 300      # find_segments の並び (パス順) の先頭から
+grid_hz: 20
+cond:                             # 定常の巡航の区間
+  min_speed_kmh: 70
+  max_abs_yaw_dps: 1.0            # 直進
+  max_abs_ax: 0.5                 # 加減速の小さい所 (m/s²。ACCEL_X は比力)
+  brake_off: true
+window_s: 0.5                     # 比のずれの移動平均 (0.4 s の事象を拾う長さ)
+event_thr: [0.005, 0.01, 0.02]    # 比のずれの閾値 (0.5%・1%・2%) を超えた時間の割合

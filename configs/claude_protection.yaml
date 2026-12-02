@@ -22,6 +22,11 @@ protected_write:            # 書き込み禁止 (Bash は Sandbox の denyWrite
   - data/physical_ai_av
   - data/comma_car_segments_bolt           # 2026-11-28 取得 (HF commaCarSegments の CHEVROLET_BOLT_EUV 200 セグメント、MIT)。記録は _fetch_log.csv
   - data/tum_bmw_i3                        # 2026-11-27 ユーザーが取得 (IEEE DataPort、CC BY 4.0)。記録は _fetch_log.csv
+  - data/comma_car_segments_vw             # 2026-12-02 取得 (HF commaCarSegments の VW MQB 系 200 セグメント、MIT)。記録は _fetch_log.csv。全体の追加取得をするときは一時的に外す
+  - data/comma_car_segments_vw_refetch     # 2026-12-02 試験取得で途中で切れた 79 件の取り直し (MIT)。記録は _fetch_log.csv・trial_size_check.csv
+  - data/zod_rain_images                   # 2026-12-02 手元の ZOD の画像のアーカイブから取り出した 36 シーケンス (CC BY-SA 4.0)。記録は out/hydroplaning/20261202_r2_zod_rain_select/extract_log.json
+  - data/zod_weather_rain                  # 2026-12-02 取得 (SMHI・DWD の降水の観測、CC BY 4.0)。記録は fetch_log.csv
+  - data/opendbc                           # 2026-12-02 取得 (opendbc の vw_mqb.dbc、MIT)。sha256 は configs/hydroplaning/vw_signals.yaml
   - data/udacity_ch2
   - data/zod_weather
   # 人手の評価ラベル (作り直せない)

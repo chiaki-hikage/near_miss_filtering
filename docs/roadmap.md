@@ -7,14 +7,14 @@ C&A (FY26 2H) の目標のうち、このリポジトリが受け持つテーマ
 - 状況の値: 未着手 / 調査中 / 進行中 / 結論あり (区切り) / 保留
 - マイルストーンの期限は、決まっていないものは「未設定」と書く (推測で日付を入れない)
 
-最終更新: 2026-11-26 (2026-W48)
+最終更新: 2026-12-02 (テーマ I を追加。ユーザーの指示)
 
 ## 1. C&A の目標との対応
 
 | C&A の項目 | 内容 (目標の本文から要約) | このリポジトリのテーマ |
 |---|---|---|
 | 1-(1) ヒヤリハットシーン抽出方式の構築・検証 | CAN 信号・物理モデルによる候補の絞り込みと、VLM による危険性判定を組み合わせた抽出方式を構築し、有効性を検証する | A・B・C |
-| 1-(2) 物理モデルを活用したロングテールデータの拡充 | スリップで作った物理モデルの使い方を、段差・くぼみの異常振動、突風による走行不安定、ブレーキフェードなどに広げる | D・E・F・G |
+| 1-(2) 物理モデルを活用したロングテールデータの拡充 | スリップで作った物理モデルの使い方を、段差・くぼみの異常振動、突風による走行不安定、ブレーキフェードなどに広げる | D・E・F・G・I |
 | 2 生成 AI 活用による開発・業務生産性向上 | AI を使った開発手法の実践・整理、効果と課題、部内展開 | H (`reports/ca/`) |
 | 3 フィジカル AI への物理学的アプローチ | 先行研究調査、物理モデルと AI の検証、対外発信 | このリポジトリの対象外 |
 
@@ -29,6 +29,7 @@ C&A (FY26 2H) の目標のうち、このリポジトリが受け持つテーマ
 | E | 段差・くぼみによる異常振動 | 1-(2) | 進行中 | 振動イベント 1,037 件、地点 498。物理整合性の評価と報告用の図 (2026-10-27〜11-09)。オフロード (TartanDrive 2.0) で候補 124 件・挙動の変化を伴う 22 件、週次スライド 2 枚 (2026-W48) | 未設定 | `docs/vibration_near_miss_candidates.md`、`docs/vibration_physics_validation.md`、`docs/vibration_poc_final_summary.md`、`docs/offroad_tartandrive2_candidates.md` |
 | F | 突風・横風による走行不安定 | 1-(2) | 進行中 | ZOD を採用し、全 177 走行でヨー残差の候補 14 件を気象観測 (DWD・SMHI) と照合。「支持」3 件 (うち 2 件は同じ連続事象)・反証 6・不明 5。横風が原因と確定した事象は無い。前方映像で 6 件を確認 (2026-11-12〜13) | 他の要因 (路面の勾配・操舵のゼロ点・周辺車両) との識別 (未設定) | `docs/zod_full_screening.md`、`docs/zod_full_weather.md`、`out/zod/front_video_review/review.md`、`reports/weekly/2026-W46/crosswind_outline.yaml` |
 | G | ブレーキフェード | 1-(2) | 調査中 | データセットを選定 (温度と効き: NCST、映像付きの走行場面: Udacity CH2_002・comma2k19)。NCST の台上試験で 130 ℃ 以上の効きが約 2 割低い傾向 (車速と未分離、フェードは未確認)。路上は Cajon Pass と推定した下り 2 本で最高 159 ℃。乗用車の映像付きの下り (Udacity) は熱負荷が低い (2026-11-18〜19) | 熱負荷の高い映像付きデータの確保 (PDR の許諾・自前の計測、未設定) | `docs/brake_fade_feasibility.md`、`docs/udacity_hmb_brake.md`、`docs/brake_fade_datasets_round2.md`、`reports/weekly/2026-W47/brake_fade_outline.yaml` |
+| I | ハイドロプレーニング・雨天の異常なスリップ | 1-(2) | 調査中 | 現象カード (要件 r3)・データセットの調査。commaCarSegments の VW MQB 系 200 件を試験取得し、輪速 100 Hz・ワイパー・外気温・ESC が流れることを確認 (ワイパー 21 件・うち高速 7 件)。ZOD は降水の観測で雨の高速のシーケンス 77 本を選定 (2026-12-02) | VW 系の追加取得の判断、雨の区間での候補の抽出 (既存のスリップの検出を流用) と映像での確認 (未設定) | `docs/phenomena/hydroplaning.md`、`out/hydroplaning/` |
 | H | AI 駆動開発の事例・ノウハウ | 2 | 進行中 | 事例の記録を始めた (2026-11-11)。Agent・Skill・Sandbox・Permissions の構成の見直しを、施策ごとのコミットと効果の測定つきで実施中 (2026-11-26、ブランチ `chore/ai-dev-structure`。`reports/ca/ai_dev_structure/`) | 未設定 | `reports/ca/` |
 | — | 実験・報告の管理 | (共通) | 進行中 | 構成文書、実験索引、週次報告の仕組みを整備し、main に統合 (2026-11-11)。週次スライドの作り方を skill にした | 週次スライドの skill を使いながら直す (未設定) | `docs/project_structure.md`、`experiments/README.md`、`reports/README.md`、`.claude/skills/weekly-slides/SKILL.md` |
 

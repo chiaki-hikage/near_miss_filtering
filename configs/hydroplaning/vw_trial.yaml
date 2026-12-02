@@ -1,0 +1,12 @@
+# commaCarSegments の VW MQB 系の試験取得 (ハイドロプレーニング、2026-12-02 にユーザーが承認: 200 セグメント)
+# 目的: ワイパー・外気温・4 輪の輪速・車輪ごとの ESC がデータに流れているか、周期、雨・高速の割合を確かめる
+# scripts/hydroplaning/fetch_vw_segments.py
+dest: data/comma_car_segments_vw
+seed: 20261202
+one_per_dongle: true          # 車両 (dongle) を巡回して散らす (1 周ごとに 1 台 1 件、別のルートから)
+platforms:                    # 車種キー: 件数 (dataset-scout の案。セグメント数の多い 3 キー)
+  VOLKSWAGEN_GOLF_MK7: 70
+  VOLKSWAGEN_TIGUAN_MK2: 70
+  VOLKSWAGEN_ATLAS_MK1: 60
+license: MIT (Hugging Face のデータセットの表記)
+terms_checked: 企業内の研究で利用可 (カタログ commaCarSegments、2026-11-27 にユーザーが判断)

@@ -5,7 +5,7 @@
   uv run --offline python scripts/zod/extract_camera_images.py --archive raw_data/zod/downloads/sequences/<名前> \\
       --ids 000765 000675 000662 000804 000695 000801 --log out/zod/front_video_review/extract_log.json
 
-- 取り出す先は raw_data/zod (アーカイブの中の場所 sequences/<id>/camera_front_blur/<file>.jpg のまま)。既にある同じ名前のファイルは上書きしない
+- 取り出す先は raw_data/zod (--dest で変えられる。2026-12-02 に追加) (アーカイブの中の場所 sequences/<id>/camera_front_blur/<file>.jpg のまま)。既にある同じ名前のファイルは上書きしない
 - アーカイブの中の場所が想定 (sequences/<id>/camera_front_blur/...) と違えば、最初の 1,000 件を見て止まる
 - 取り出した後、各シーケンスの枚数とファイル名を info.json の camera_frames と照らす。各ファイルの sha256 を記録する
 - 取り出すパスに .. や絶対パスが入っていれば取り出さない
@@ -28,9 +28,11 @@ def main() -> int:
     ap.add_argument("--ids", nargs="+", required=True)
     ap.add_argument("--root", default="raw_data/zod")
     ap.add_argument("--log", required=True)
+    ap.add_argument("--dest", default=None, help="取り出す先 (省略時は --root。raw_data が保護されているときに data/ の下を指す。info.json は --root から読む)")
     ap.add_argument("--stop-when-done", action="store_true", help="全シーケンスの枚数がそろったら読むのをやめる (並び順が分からないので、既定では最後まで読む)")
     a = ap.parse_args()
     root = Path(a.root).resolve()
+    dest_root = Path(a.dest).resolve() if a.dest else root
     want = {i: set(Path(f["filepath"]).name for f in json.loads((root / "sequences" / i / "info.json").read_text())["camera_frames"]["front_blur"]) for i in a.ids}
     got = {i: set() for i in a.ids}
     shas = {}
@@ -52,7 +54,7 @@ def main() -> int:
                 continue
             if m.name.startswith("/") or ".." in parts:
                 continue
-            dest = root / m.name
+            dest = dest_root / m.name
             data = tf.extractfile(m).read()
             if not dest.exists():
                 dest.parent.mkdir(parents=True, exist_ok=True)
