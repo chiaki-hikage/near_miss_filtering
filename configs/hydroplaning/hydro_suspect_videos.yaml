@@ -1,0 +1,24 @@
+# ハイドロプレーニングの疑いの場面の、説明つきの動画 (2026-12-03、ユーザーの依頼)。scripts/hydroplaning/hydro_suspect_videos.py
+# VW (commaCarSegments) は映像が無いので、輪速の信号から描いた車のイラスト (上から見た図) を映像の代わりに置く。
+# ZOD は前方の映像 + 操舵の応答のイラスト。どちらも冒頭に説明のカード (hydro_explainer.py) を付ける。
+explainer_s: 6                  # 説明のカードを出す秒数
+font: "/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc"
+width: 1280
+vw_rank: out/hydroplaning/20261203_r16_vw_rain_rank/rain_events_ranked_full.csv
+wheel_color_full_pct: 2.0       # 車輪の色がいちばん濃くなるずれ [%] (表示だけ)
+wheel_show_pct: 0.5             # これ未満のずれは色を付けない (表示だけ。普段の巡航のばらつきは 0.2〜0.4%)
+spin_gain: 40                   # 車輪の縞の動きで、ずれを誇張する倍率 (表示だけ)
+vw:
+  - segment: b41274022cba7ee0/0000021d--b84038c922/2
+    t_peak: 50.2
+    title: "雨の中のフル加速 (98 km/h) で前輪が速く回り、トラクション制御 (ASR) が作動"
+    reading: "B. spin-up の形 (駆動輪の空転)。ただし、すべりの大きさは同じ車両の普段の強い加速と区別できない"
+  - segment: 434df3000c5d36ff/00000114--f8f36990f3/13
+    t_peak: 46.6
+    title: "96 km/h、加減速ほぼなしの状態で、0.4 s だけ前輪が 1.7% 速く回った"
+    reading: "B. spin-up の形 (駆動の力が小さいのに空転)。エンジントルクの急な変化・変速 (DSG) でも同じ形"
+zod:
+  - id: "000773"
+    focus_s: [10.4, 13.4]
+    title: "濡れた路面 110 km/h、4 s に 2 回の大きな修正操舵 (危険な条件の場面)"
+    reading: "C. の応答の低下は見えない: 実際のヨーは舵から期待するヨーにほぼ付いてきている。残差が高く出たのは大きな修正操舵のため"

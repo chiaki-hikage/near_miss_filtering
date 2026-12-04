@@ -1,0 +1,52 @@
+# ハイドロプレーニングのリスクの報告 (上司向け)。3 枚 (2026-12-04、構成はユーザーの案: 1. データセットの選定 2. 車載信号からリスクを求める方法 3. リスクの高い運転場面)
+# 2026-12-04 の修正 (ユーザー): 1 枚目は列 = データセット・行 = 項目の表 (図にした)、2 枚目は物理の理論、3 枚目は 000776 の 1 場面
+# 方針 (ユーザーの指定): 抽出できたことを前面に。「厳密にはハイドロプレーニングではない」などの限界は図表の下の小さな注記に回す
+# 作り方: .claude/skills/weekly-slides/SKILL.md。3 枚なので設定は hydro_report_config.yaml (min_slides だけ 3)
+#   uv run python scripts/report/hydro_slides_figs.py --out reports/weekly/2026-W49/hydro_fig   (合意のあとに作る)
+#   uv run --extra report python scripts/report/build_weekly_pptx.py reports/weekly/2026-W49/hydro_outline.yaml \
+#       --config reports/weekly/2026-W49/hydro_report_config.yaml --out reports/weekly/2026-W49/hydro_2026-W49.pptx
+
+week: 2026-W49
+title: ハイドロプレーニングのリスク
+header: "ハイドロプレーニングのリスク 進捗報告  |  2026-12-04"
+period_start: 2026-12-01
+period_end: 2026-12-04
+
+slides:
+  - title: データセットの選定
+    message: 映像・車載信号・雨天の高速走行が同じ走行でそろう唯一の ZOD を選定
+    visual:
+      image: reports/weekly/2026-W49/hydro_fig/fig1_datasets.png
+    notes:
+      - "雨天の量は 20 s・1 分の区間の積算。ZOD の雨天は近くの観測所の降水 (SMHI・DWD) と映像の目視 (AI) で判定"
+      - "ZOD は 4 輪の輪速が無く、タイヤの空転は VW (映像なし) で見る"
+    evidence:
+      - docs/phenomena/hydroplaning.md
+      - configs/datasets/catalog.yaml
+      - out/hydroplaning/20261202_r2_zod_rain_select/
+      - out/hydroplaning/20261204_r23_comma2k19_precip_match/
+      - out/hydroplaning/20261204_r24_a2d2_openlka_trial/
+
+  - title: 車載信号からリスクを求める方法
+    message: 水膜で下がる摩擦の上限に対し、加減速で使うグリップの大きさでリスクを見積もる
+    visual:
+      image: reports/weekly/2026-W49/hydro_fig/fig2_theory.png
+    notes:
+      - "① は Fichtinger ら (2022) の接地面の 3 領域のモデルと実車の試験。実際の μ・水深は車載信号では測れないため、μ は仮定の目盛りで比べる"
+      - "リスクの段階の閾値は表示用の暫定の目安"
+    evidence:
+      - docs/phenomena/hydroplaning.md
+      - scripts/hydroplaning/zod_long_risk.py
+      - configs/hydroplaning/zod_long_risk_videos.yaml
+
+  - title: ハイドロプレーニングのリスクが高い運転場面
+    message: 水膜の高速道路で、トラックの横でバンが前に入り、2 度減速する場面を抽出
+    visual:
+      image: reports/weekly/2026-W49/hydro_fig/fig3_scene.png
+    notes:
+      - "ZOD 000776 (ドイツ、2022-04-04) の動画の 1 コマ。車両の挙動 (ヨー・横滑り) は普段の範囲で、潜在的なリスクの場面。路面の水は映像の目視 (AI)"
+      - "減速はペダル操作によらない (自動の速度制御の可能性)。動画: out/hydroplaning/20261204_r30_zod_000776_video/"
+    evidence:
+      - out/hydroplaning/20261204_r30_zod_000776_video/
+      - out/hydroplaning/20261204_r29_zod_long_risk_videos/
+      - out/hydroplaning/20261202_r8_zod_rain_review/

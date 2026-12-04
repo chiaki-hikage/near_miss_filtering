@@ -1,0 +1,14 @@
+# comma2k19 の雨・降水の後の湿潤の区間を選ぶ (ユーザーの承認 2026-12-04: IEM の降水の取得と照合)
+fetch:
+  url: https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py   # IEM (Iowa Environmental Mesonet)。横風のときと同じ配布元 (docs/crosswind_wind_data.md)
+  # 経路 (SF〜San Jose の I-280、SF の市内) 沿いの観測所
+  stations: [SFO, OAK, HAF, SQL, PAO, NUQ, SJC]
+  vars: [p01i, wxcodes]       # 1 時間の降水量 (inch、T は痕跡)、現在の天気の符号 (RA・DZ・SHRA など)
+  start: 2018-05-01
+  end: 2018-11-22
+  out_dir: data/comma2k19_precip
+match:
+  segments: data/comma2k19_civic/_selection/wind/all_segments_wind.csv   # 全 2,035 セグメントの t0 (UTC)・位置
+  max_station_km: 25          # セグメントから観測所までの距離の上限 (近い順に使う)
+  wet_after_h: 6              # 降水の終わりから、この時間までを「降水の直後 (湿潤の見込み)」とする (暫定。路面の乾きは気温・日射で変わるので、映像で確かめる)
+  high_speed_kmh: 60

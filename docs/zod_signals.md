@@ -51,7 +51,7 @@ HDF5 の全 dataset は `out/zod/signal_inventory/sequences_mini/fields.csv`。�
 | | | `steering_wheel_angle/angle_rate` | rad/s | |
 | | | `steer_wheel_torque/torque` | N·m | 範囲 −3.6〜+3.8。品質の列 `quality_factor` は全部 0 (意味は不明) |
 | | | `turn_indicator_status/state` | 0 消灯、1 左、2 右 (SDK) | 000000 で 1.6%、000002 で 4.0% の時間が点灯 |
-| | | `acceleration_pedal/ratio` | 0〜100 | |
+| | | `acceleration_pedal/ratio` | 0〜1 の比 | 2026-12-04 に訂正 (以前は 0〜100 と書いていた)。Sequences の 5 本の走行全体で最大 0.47〜1.00、最小の刻み 0.0002〜0.0015 |
 | | | `brake_pedal_pressed/is_brake_pedal_pressed` | 0/1 | 000002 の版には `accelerator_pedal_pressed` もある |
 | `ego_vehicle_data` | 約 49 Hz (20.37 ms) | `lon_vel_data/velocity` | m/s | OXTS の速さと相関 0.999、倍率 1.005〜1.008 |
 | | | `lat_vel_data/velocity` | m/s | **OXTS の横速度との相関は 0.33〜0.56 だけ**。別の推定値とみられ、横滑りの評価には使わない |

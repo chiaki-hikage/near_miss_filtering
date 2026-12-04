@@ -1,0 +1,44 @@
+# ハイドロプレーニングのリスクの場面の動画 (2026-12-03、ユーザーの依頼)。scripts/hydroplaning/hydro_overlay_videos.py
+# 構成はオフロードの動画 (out/offroad/tartandrive2/20261118_r13) と同じ。説明のスライドは入れない (ユーザーの指定)
+font: "/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc"
+vw_rank: out/hydroplaning/20261203_r16_vw_rain_rank/rain_events_ranked_full.csv
+overlay:
+  speed_max_kmh: 140
+  slip_pct: 1.0            # 状況の欄「前輪の空転」: 前後の回転の差がこれ以上 (r7 の抽出と同じ 1%)
+  slip_full_pct: 2.0       # タイヤ・棒の色がいちばん濃くなる回転の差 [%] (表示だけ)
+  accel_ms2: 1.5           # 状況の欄「強い加速」、速度計の数字を赤にする |前後の加速度|
+  decel_ms2: 0.3           # ZOD の状況の欄「減速」(車速の微分、1 s 以上)
+  steer_change_deg: 5.0    # ZOD の状況の欄「大きな修正操舵」: 1 s の舵角の変化
+  brake_full_bar: 50       # ブレーキの棒の目盛り [bar]
+  meter_max_pct: 3.0       # VW のメーターの目盛り
+  meter_max_yaw: 3.0       # ZOD のメーターの目盛り [deg/s]
+  beta_gain: 15            # ZOD の上からの図で、車体の傾きを横滑り角の何倍にするか (表示だけ)
+  ay_gain: 0.6            # ZOD の後ろからの図の横の加速度の矢印の長さ (1 m/s² あたり、表示だけ)
+  road_px_per_m: 8         # VW の左の図で、車線の破線が流れる速さ (表示だけ)
+scenes:
+  - name: vw_passat_98kmh
+    kind: vw
+    segment: b41274022cba7ee0/0000021d--b84038c922/2
+    t_peak: 50.2
+    before_s: 8
+    after_s: 5
+    label: "VW Passat  雨の中の加速 (〜98 km/h)"
+    left_note: "前方の映像なし (CAN のデータ) ― 信号から描いた上からの図"
+    footnote: "VW Passat (commaCarSegments)。輪速は 4 輪の CAN の値 (旋回の幾何を補正、4 輪平均に対する差)。雨はワイパーの作動。前輪駆動。左の図は信号から描いた模式で、タイヤの色と水しぶきの長さは回転の差に比例"
+  - name: vw_golf_96kmh
+    kind: vw
+    segment: 434df3000c5d36ff/00000114--f8f36990f3/13
+    t_peak: 46.6
+    before_s: 8
+    after_s: 5
+    label: "VW Golf  雨の中を 96 km/h で巡航"
+    left_note: "前方の映像なし (CAN のデータ) ― 信号から描いた上からの図"
+    footnote: "VW Golf (commaCarSegments)。輪速は 4 輪の CAN の値 (旋回の幾何を補正、4 輪平均に対する差)。雨はワイパーの作動。前輪駆動。左の図は信号から描いた模式で、タイヤの色と水しぶきの長さは回転の差に比例"
+  - name: zod_000773_110kmh
+    kind: zod
+    id: "000773"
+    focus_s: [10.4, 13.4]
+    before_s: 9
+    after_s: 7
+    label: "ZOD 000773  濡れた高速道路 110 km/h"
+    footnote: "ZOD 000773 (ドイツ、2022-04-04)。前方の映像と OXTS (車速・ヨー・横滑り角) と舵角。舵から期待するヨーは車ごとに当てはめた操舵のモデルから。上からの図の車体の傾きは横滑り角を誇張"

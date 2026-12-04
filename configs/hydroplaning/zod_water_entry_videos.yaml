@@ -1,0 +1,11 @@
+# ZOD の水の区間への進入の候補の動画 (2026-12-03)。scripts/hydroplaning/zod_risk_videos.py をそのまま使う
+# ハイドロプレーニングの発生は確認されていない (挙動の指標は普段の範囲)。動画の上にもそう出す
+review: configs/hydroplaning/zod_rain_review.yaml
+water: out/hydroplaning/20261202_r11_zod_short_window/water_vs_behaviour_ai.csv
+img_roots: [data/zod_rain_images/sequences, raw_data/zod/sequences]
+scenes:   # 水の区間・挙動の重なりの候補 (out/hydroplaning/20261203_r15_zod_water_entry、AI の暫定の目視)
+  - {id: "000773", title: "濡れた路面 110 km/h で 4 s に 2 回の修正操舵 (4 量が同時に上位 7%、原因は未確定)", focus_s: [10.4, 13.4]}
+  - {id: "000912", title: "工事区間で車線が寄り、わだちの水を斜めに横切る", focus_s: [7.4, 11.4]}
+width: 1280
+fps_note: フレームの UTC の間隔のまま (約 10 Hz、実時間)
+font: "/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc"

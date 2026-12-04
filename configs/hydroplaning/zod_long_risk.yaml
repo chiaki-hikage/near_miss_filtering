@@ -1,0 +1,17 @@
+# ZOD の雨のシーケンスで、縦方向 (加速・制動) のリスクに関わる操作と、観測された加速度から要求される摩擦係数を数える (2026-12-04、ユーザーの依頼)
+# scripts/hydroplaning/zod_long_risk.py。読み出しは zod_rain_review.py と同じ
+review_config: configs/hydroplaning/zod_rain_review.yaml
+candidates: out/hydroplaning/20261202_r2_zod_rain_select/rain_candidates.csv   # 降水の観測で濡れている見込みの 77 本 (wet_likely)
+visual: out/hydroplaning/20261202_r2_zod_rain_select/visual_check_ai.csv     # 手元の画像がある 36 本の AI の暫定の目視
+window: camera            # camera: カメラの 20 s。oxts: OXTS の 50 s (映像の無い区間を含む)
+g: 9.81
+pedal_scale: 100          # acceleration_pedal/ratio は 0〜1 の比 (走行全体の最大 0.47〜1.00 で確認、2026-12-04)。% にする
+smooth_s: 0.5             # 車速の微分 (縦加速度) とヨー × 車速 (横加速度) の均し
+high_speed_kmh: 80
+events:
+  accel_ms2: 1.0          # 加速: 車速の微分がこれ以上 (0.5 s 以上続く)
+  accel_pedal_rise: 20    # 加速の操作: アクセル開度が 2 s で何 % 上がったか
+  decel_ms2: 1.0          # 制動: 車速の微分がこれ以下 (負の値の大きさ)
+  min_dur_s: 0.5
+  steer_change_deg: 5.0   # 車線変更・旋回の目安: 1 s の舵角の変化 (hydro_overlay_videos.yaml と同じ)
+mu_assumed: [0.5, 0.3, 0.1]   # 表示だけの仮定の摩擦係数 (実測ではない)。停止距離 v²/(2μg) の比較に使う

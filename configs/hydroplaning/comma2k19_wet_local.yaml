@@ -1,0 +1,8 @@
+# comma2k19 の手元のチャンクで、雨・濡れた路面の走行がどれだけあるかを見る (データセットの選定の見直し、2026-12-03)
+# 指標は comma1M で作った wet_score をそのまま使う (scripts/validate/score_comma1m_weather.py、docs/comma1M.md)
+roots: [raw_data/Chunk_1, raw_data/Chunk_2]
+image: preview.png            # セグメント (1 分) ごとの 1 枚
+wet_min: 0.5                  # docs/comma1M.md: 上位 12 件は 11 件が濡れていた。0.30 付近は薄暮・曇天が混じるので 0.5 程度まで上げる (目視で確かめる前提の並べ替え)
+dark_val: 0.25                # val_mean がこれ未満は夜間として外す (comma1M と同じ)
+high_speed_kmh: 60            # 高速の目安 (ユーザーの指示「高速走行」、カード §3 の目安)
+contact_sheet_top: 24         # 目視用に並べる上位の数

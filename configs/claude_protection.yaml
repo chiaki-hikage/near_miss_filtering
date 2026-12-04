@@ -29,6 +29,10 @@ protected_write:            # 書き込み禁止 (Bash は Sandbox の denyWrite
   - data/opendbc                           # 2026-12-02 取得 (opendbc の vw_mqb.dbc、MIT)。sha256 は configs/hydroplaning/vw_signals.yaml
   - data/udacity_ch2
   - data/zod_weather
+  - data/comma2k19_precip                  # 2026-12-04 取得 (IEM の METAR、経路沿い 7 観測所の降水)。記録は _fetch_log.csv
+  - data/comma2k19_wet_video               # 2026-12-04 取得 (comma2k19 Chunk_3 の 3 セグメントの映像・CAN・IMU、MIT)。記録は _fetch_log.csv・fetch_manifest.csv
+  - data/a2d2                              # 2026-12-04 取得 (A2D2 の車両信号 1 走行・LICENSE、CC BY-ND 4.0)。記録は _fetch_log.csv
+  - data/openlka_sample                    # 2026-12-04 取得 (OpenLKA の GitHub の公開サンプル CSV 2 本・README)。記録は _fetch_log.csv
   # 人手の評価ラベル (作り直せない)
   - out/chunk1/labels.csv
   - out/chunk1/vlm/labels_onset.csv
