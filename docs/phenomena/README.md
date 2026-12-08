@@ -17,6 +17,7 @@
 | ブレーキフェード | [brake_fade.md](brake_fade.md) | 調査中 | G |
 | 低温時の回生制限 | [cold_regen.md](cold_regen.md) | 調査中 | (未登録) |
 | ハイドロプレーニング | [hydroplaning.md](hydroplaning.md) | 調査中 | I |
+| ACC の解除と運転者への引き継ぎ | [acc_handover.md](acc_handover.md) | 一区切り (代表的なリスク場面の可視化まで、2026-12-08) | (未登録) |
 
 ## 2. 現象 × 工程の文書
 
@@ -31,6 +32,7 @@
 | フェード | `brake_fade_feasibility` | `brake_fade_datasets`、`brake_fade_datasets_round2` | `brake_performance_rav4`、`brake_fade_risk_index` | `udacity_hmb_brake`、`brake_fade_safety` | — | — |
 | 低温時の回生制限 | (カード。詳細は S1 の成果物 `reports/ca/ai_dev_structure/eval/results/120b07/t1_cold_regen.md`) | `comma_car_segments`、`tum_bmw_i3` | `tum_bmw_i3` (信号の検証)、`cold_regen_prius_signals`、`cold_regen_prius_screen` (候補の抽出の設計) | `cold_regen_tum_physics` | — | — |
 | ハイドロプレーニング | — | `openlka_access` | — | — | — | — |
+| ACC の解除・引き継ぎ | `electrical_control_candidates` (A1) | `comma_car_segments` | (カード §7) | — | — | — |
 
 (名前はすべて `docs/<名前>.md`。1 つの文書が複数の工程にまたがるときは、主な工程に置いた)
 
@@ -39,5 +41,6 @@
 | まとまり | 文書 |
 |---|---|
 | データセットの比較 | `datasets` |
+| 新しい現象の候補の調査 | `electrical_control_candidates` (電気・電子制御。HV・内燃機関車) |
 | 出力形式・API 連携 | `near_miss_canonical_schema`、`near_miss_api_data_spec`、`near_miss_api_response_draft`、`near_miss_data_inventory`、`io_spec` |
 | 環境・構成・運用 | `environment`、`project_structure`、`roadmap`、`claude_code_settings`、`ai_dev_audit` (構成の監査) |

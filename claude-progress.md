@@ -2,7 +2,7 @@
 
 セッションをまたいで作業を続けるためのメモ。「次に開いたときにすぐ要ること」だけを書き、終わった項目は消す (履歴は git に残る)。長期の状況は `docs/roadmap.md`、現象ごとの状況は `docs/phenomena/README.md`、守ることは `CLAUDE.md`、セッションの終わりの手順は skill `run-record`。
 
-最終更新: 2026-12-02
+最終更新: 2026-12-08
 
 ## 今の状態
 
@@ -21,6 +21,7 @@
 | AI 駆動開発の構成の見直し | 段階 0〜6 済。S1・S2 を評価し (`eval/scores_S1_S2.md`)、評価の仕組みの修正・Subagent の定義の追記・ai-dev-auditor の導入まで済み。S3〜S5 は保留 (再開の手順は README §3.3) | 実業務 (低温時の回生制限) を通じて、構成と監査の有効性を確かめる。工程の区切りで `docs/ai_dev_audit.md` の手順で監査する | `reports/ca/ai_dev_structure/README.md` §4.11・§5 |
 | 低温時の回生制限 (実業務) | カード r5。候補は種類 1・2 に分ける。i3 の層 2 → 3 は保留。Prius の信号を確認済み (`docs/cold_regen_prius_signals.md`: FDRVREAL・BRAKE_FORCE・ペダル・アクセル 0x245・レーダーが使える、0x3CB の仮説は合わない)。Bolt EUV は 200 セグメントを取得して確かめ、回生の量・ワンペダル・先行車の距離が無いので使わない (2026-11-28) | ユーザーと決めた方針 (2026-11-28): 候補は種類 1 (低温が原因と確認・推定) と種類 2 (原因不明の回生不足) に分け、原因の確信度と危険度を別に持つ。温度が無いことで有用な場面を除かない。別の車の結果を組み合わせて個々の候補の原因を確定しない。i3 の値 (減速の不足 0.2〜0.26 m/s²・余分な距離 約 3 m) は桁の参考値で、他の車種に当てはめない。BRAKE_FORCE・FDRVREAL は ECU の値 (測った力ではない)。最終成果物は、候補ごとに期待の減速と実際の減速・追加のブレーキ・先行車の距離と TTC・余分に進んだ距離を時系列で示す図 (Prius には映像が無い)。追加の物理調査・データセット探索は抽出と可視化に要るものだけ。**次:** Prius で種類 2 の候補の抽出の設計 (アクセルを離した区間の期待の減速と実際の減速、ブレーキの区間の摩擦の割合、追加のブレーキ、TTC、余分に進んだ距離) → physics-reviewer の設計の確認 → 抽出と可視化。工程 3〜5 の区切りで監査 (`docs/ai_dev_audit.md`、工程 1・2 の後の監査は済み、TUM i3 の物理と Prius・Bolt の信号の確認の後は未実施) | カード §7、`docs/cold_regen_prius_signals.md` §2 |
 | ハイドロプレーニング (テーマ I) | カード r3 (`docs/phenomena/hydroplaning.md`)。試験取得と信号の確認は済み (`out/hydroplaning/20261202_r1`〜`r5`)。**VW MQB 系の全量 (8,457 件・11 GB) を 2026-12-02 に取得済み、候補の抽出 (r7・r9) と ZOD 17 本の確認 (r8) 済み** (ユーザーの承認。curl で取得し、取得直後に zstd を展開して確かめた。失敗 0、`.part` の残り 0)。ZOD の雨の高速 17 本 (映像の暫定の目視) を取り出し済み (`data/zod_rain_images/`) | 下の「ハイドロプレーニングの次の作業」 | カード §6・§7、`out/hydroplaning/` |
+| 電気・電子制御の候補 (ACC の解除・引き継ぎ ほか) | 2026-12-08。候補の洗い出し (`docs/electrical_control_candidates.md`)、ACC の解除はトヨタ全量 35,227 本で候補 24 場面 → physics-reviewer の結果の確認を反映して**一区切り** (カード `docs/phenomena/acc_handover.md` §7)。VW の ACC の故障の値 31 場面・HV の回生と摩擦の掛け替え・HV のエンジン始動・アイドリングストップは、どれも安全性の低下につながる事象が見つからず**終了** (候補の文書 §8) | ユーザーが次の候補を選ぶ。残り: A2 車線維持のトルクの上限、A6 ブレーキ保持の解除、B2 低電圧、C1 PCS の作動 37 回の誤作動の切り分け、D1 ACC の指令への追従。ACC の解除を再開するときの宿題はカード §7 の末尾 | `docs/electrical_control_candidates.md` §8、`out/acc_handover/`、`out/electrical/` |
 | 新しいセッションでの通信の確認 | 未実施 | 新しいセッションで `docs/claude_code_settings.md` §6 の手順を流し、結果を記録する | 同左 |
 | 異常振動 (TartanDrive 2.0) の人のレビュー | レビューの準備まで完了。現行は `out/offroad/tartandrive2/20261118_r6`・`r7`・`r8`・`r9`・`r11`・`r13` | ユーザーがレビューして `review_result.csv` を書き出す → `td2_review_evaluate.py --review .../20261118_r7`。書き出したら、git の管理と保護の対象に足す | `docs/offroad_tartandrive2_review.md` |
 | 週次報告 | 2026-W46 の原稿・変更点はある。構成案は未作成 | ユーザーが時期を指定するまで PPT は作らない (skill `weekly-slides`) | `reports/weekly/` |

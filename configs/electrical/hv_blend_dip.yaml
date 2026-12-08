@@ -1,0 +1,28 @@
+# HV の回生と摩擦ブレーキの掛け替えで、実際の減速が一時的に落ちる場面 (scripts/electrical/hv_blend_dip.py)。
+# 入力: scripts/acc_handover/toyota_scan.py の制動区間の窓 (blend_windows_*.npz。止まる 12 s 前から 3 s 後、20 Hz)。
+# 信号: 0x127 FDRVREAL (N、負が回生)、0xA6 BRAKE_FORCE (N)、0x226 BRAKE_POSITION (ペダルの変位、単位不明)。
+#   Prius では運動方程式で目盛りと符号を確かめ済み (docs/cold_regen_prius_signals.md)。他の HV 3 車種はこのスクリプトの当てはめで確かめる。
+# 閾値はすべて暫定。
+
+scan_dirs: [out/acc_handover/20261208_r2_toyota_scan, out/acc_handover/20261208_r7_toyota_scan]
+grid_hz: 20.0
+stop_index: 240             # 窓の中の止まった時刻の位置 (12 s × 20 Hz)
+
+fit:                        # a = α·FDRVREAL + β·BRAKE_FORCE + c0 + c2·v² (a は前向きが正)
+  min_speed_kmh: 5.0
+  smooth_s: 0.25
+
+dip:
+  smooth_s: 0.3             # 減速の中心の移動平均
+  ref_window_s: [-1.0, -0.2]  # 参照の減速 = この区間の中央値 (各時刻から見て)
+  min_speed_kmh: 3.0        # これ未満は止まる直前の揺れ (車体の戻り) なので見ない
+  dip_min_mps2: 0.5         # 参照からの落ち込み (m/s²)
+  dip_min_frac: 0.3         # 参照に対する割合
+  ref_min_mps2: 1.0         # 参照の減速がこれ以上のときだけ (弱い制動の揺れは見ない)
+  min_duration_s: 0.2
+  pedal_drop_max_frac: 0.05 # (0x226 のペダルの変位は Prius だけに流れる。他の 3 車種は常に 0 で、この条件は効かない) ペダルの変位が参照の区間の中央値から 5 % 以上戻っていたら、運転者が緩めたとみなして除く
+  fric_fall_tol_n: 100      # 摩擦がこれ以上落ちたら「摩擦も落ちた」(運転者の緩めと同じ形)
+  regen_drop_min_n: 300     # 「回生が落ちた」とみなす量 (N)。質量 1.5 t で 0.2 m/s² 相当
+figures:
+  top_n: 8
+  font: YuGothic

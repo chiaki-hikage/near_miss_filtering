@@ -1,0 +1,87 @@
+# VW MQB 系 (commaCarSegments、手元 8,457 本) の全量の読み出し: スタートストップの再始動と発進の遅れ・12 V の落ち込み (electrical の 4 番)、
+# 故障・誤作動の印の数え上げ (6 番)、ACC の解除の原因の内訳 (acc_handover の比較用。VW は運転者のキャンセルの信号がある)。
+#   uv run python scripts/electrical/vw_scan.py --config configs/electrical/vw_scan.yaml --out out/electrical/<run>
+# 定義の出典: opendbc (MIT) vw_mqb.dbc (data/opendbc/vw_mqb.dbc、sha256 863f8e4b1bd26b4006f43f186e42f398bc7537fbfadf0b55d0edbe5ab50c2f67)。
+# すべて Intel 表記 (@1)。意味は DBC の名前・値の表まで (確かめていない)。src はバス (VW はバス 0 に流れる。ACC_06 などは 0 と 2 を分けて見る)。
+
+root: data/comma_car_segments_vw/segments
+grid_hz: 20.0
+max_hold_s: 0.6
+
+signals:
+  speed_kmh:      {can_id: 253, src: [0], start_bit: 32, length: 16, factor: 0.01}        # ESP_21 ESP_v_Signal
+  brake_driver:   {can_id: 262, src: [0], start_bit: 26, length: 1}                       # ESP_05 ESP_Fahrer_bremst
+  brake_bar:      {can_id: 262, src: [0], start_bit: 16, length: 10, factor: 0.3, offset: -30}   # ESP_Bremsdruck
+  autohold:       {can_id: 262, src: [0], start_bit: 56, length: 1}                       # ESP_Autohold_aktiv
+  engine_running: {can_id: 958, src: [0], start_bit: 39, length: 1}                       # Motor_14 MO_Motor_laeuft
+  ss_engine_stop: {can_id: 958, src: [0], start_bit: 15, length: 1}                       # MO_StartStopp_Motorstopp
+  ss_restart:     {can_id: 958, src: [0], start_bit: 14, length: 1}                       # MO_StartStopp_Wiederstart
+  ss_status:      {can_id: 958, src: [0], start_bit: 12, length: 2}                       # MO_StartStopp_Status (値の表なし)
+  rpm:            {can_id: 168, src: [0], start_bit: 48, length: 16, factor: 0.25}        # Motor_12 MO_Drehzahl_01
+  gas_pct:        {can_id: 289, src: [0], start_bit: 12, length: 8, factor: 0.4}          # Motor_20 MO_Fahrpedalrohwert_01
+  gear:           {can_id: 173, src: [0], start_bit: 42, length: 4}                       # Getriebe_11 GE_Fahrstufe (5 P、6 R、7 N、8 D、9 S)
+  ax_esp:         {can_id: 257, src: [0], start_bit: 24, length: 10, factor: 0.03125, offset: -16}  # ESP_02 ESP_Laengsbeschl (輪速の微分と整合を確認済み)
+  acc_status_0:   {can_id: 290, src: [0], start_bit: 60, length: 3}                       # ACC_06 ACC_Status_ACC (3 regelt、4 override、5 Abschaltreaktion、6・7 Fehler)
+  acc_status_2:   {can_id: 290, src: [2], start_bit: 60, length: 3}
+  acc_cmd_0:      {can_id: 290, src: [0], start_bit: 24, length: 11, factor: 0.005, offset: -7.22}
+  acc_cmd_2:      {can_id: 290, src: [2], start_bit: 24, length: 11, factor: 0.005, offset: -7.22}
+  tsk_status:     {can_id: 288, src: [0], start_bit: 24, length: 3}                       # TSK_06 TSK_Status
+  gra_cancel:     {can_id: 299, src: [0], start_bit: 13, length: 1}                       # GRA_ACC_01 GRA_Abbrechen (運転者のキャンセルのボタン)
+  gra_main:       {can_id: 299, src: [0], start_bit: 12, length: 1}                       # GRA_Hauptschalter
+  op_engaged:     {panda: controls_allowed}
+  voltage_mv:     {panda: voltage_mv}
+
+restart:
+  release_lookback_s: 5.0   # 再始動の前にブレーキを離した時刻を探す範囲
+  move_kmh: 2.0             # 動き出しとみなす速さ
+  move_search_s: 10.0
+  gas_on_pct: 5.0
+  v_pre_s: [-5.0, -2.0]     # 電圧の基準の区間 (再始動の時刻から)
+  v_dip_s: [-1.0, 2.0]      # 落ち込みを探す区間
+  launch_baseline: true     # スタートストップなしの発進 (停止中もエンジンが回っていた) も同じ指標で数える
+  stop_min_s: 1.0           # 停止とみなす最短の時間
+  window_pre_s: 8.0         # 図のために保存する窓
+  window_post_s: 8.0
+
+flags:
+  abs_active:      {can_id: 253, src: [0], start_bit: 56, length: 1, values: [1]}   # ESP_21 ABS_Bremsung
+  asr_req:         {can_id: 253, src: [0], start_bit: 57, length: 1, values: [1]}
+  msr_req:         {can_id: 253, src: [0], start_bit: 58, length: 1, values: [1]}
+  ebv_active:      {can_id: 253, src: [0], start_bit: 59, length: 1, values: [1]}
+  eds_active:      {can_id: 253, src: [0], start_bit: 60, length: 1, values: [1]}
+  esp_active:      {can_id: 253, src: [0], start_bit: 61, length: 1, values: [1]}
+  esp_diagnose:    {can_id: 253, src: [0], start_bit: 23, length: 1, values: [1]}
+  esp_systemstatus: {can_id: 253, src: [0], start_bit: 50, length: 1, values: [1]}
+  esp_off_button:  {can_id: 253, src: [0], start_bit: 49, length: 1, values: [1]}   # ESP_Tastung_passiv
+  asr_off_button:  {can_id: 253, src: [0], start_bit: 48, length: 1, values: [1]}
+  awv3_brake:      {can_id: 253, src: [0], start_bit: 29, length: 1, values: [1]}   # ESP_AWV3_Brems_aktiv
+  eps_hca_fault:   {can_id: 159, src: [0], start_bit: 32, length: 4, values: [2]}   # LH_EPS_03 EPS_HCA_Status 2 fault
+  eps_hca_rejected: {can_id: 159, src: [0], start_bit: 32, length: 4, values: [4]}
+  tsk_fault:       {can_id: 288, src: [0], start_bit: 24, length: 3, values: [6, 7]}  # TSK_Status 6 temp_fault、7 perm_fault
+  tsk_main_fault:  {can_id: 288, src: [0], start_bit: 42, length: 2, values: [3]}   # TSK_Hauptschalter_GRA_ACC 3 Fehler
+  acc_fault_0:     {can_id: 290, src: [0], start_bit: 60, length: 3, values: [6, 7]}
+  acc_fault_2:     {can_id: 290, src: [2], start_bit: 60, length: 3, values: [6, 7]}
+  acc_shutoff_0:   {can_id: 290, src: [0], start_bit: 60, length: 3, values: [5]}   # Abschaltreaktion
+  acc_shutoff_2:   {can_id: 290, src: [2], start_bit: 60, length: 3, values: [5]}
+  acc_ss_fault_0:  {can_id: 290, src: [0], start_bit: 22, length: 2, values: [3]}   # ACC_StartStopp_Info 3 Systemfehler
+  gra_fault:       {can_id: 299, src: [0], start_bit: 24, length: 1, values: [1]}
+  epb_fault:       {can_id: 260, src: [0], start_bit: 50, length: 2, not_values: [0]}
+  ws_sensor_fault_hl: {can_id: 914, src: [0], start_bit: 40, length: 4, not_values: [0]}  # ESP_07 OBD_Fehler_Radsensor_*
+  ws_sensor_fault_hr: {can_id: 914, src: [0], start_bit: 44, length: 4, not_values: [0]}
+  ws_sensor_fault_vl: {can_id: 914, src: [0], start_bit: 48, length: 4, not_values: [0]}
+  ws_sensor_fault_vr: {can_id: 914, src: [0], start_bit: 52, length: 4, not_values: [0]}
+  airbag_sysfault: {can_id: 64, src: [0], start_bit: 27, length: 1, values: [1]}    # Airbag_01 AB_Systemfehler
+  airbag_supply:   {can_id: 64, src: [0], start_bit: 41, length: 1, values: [1]}    # AB_Versorgungsspannung
+  bkv_warning:     {can_id: 958, src: [0], start_bit: 45, length: 1, values: [1]}   # MO_BKV_Unterdruckwarnung (名前と挙動が合わない: out/electrical/20261208_r2)
+  awv_warn_0:      {can_id: 681, src: [0], start_bit: 16, length: 3, not_values: [0]}  # ACC_15 AWV_Warnung
+  awv_warn_2:      {can_id: 681, src: [2], start_bit: 16, length: 3, not_values: [0]}
+  awv_text_fault_0: {can_id: 681, src: [0], start_bit: 24, length: 3, values: [1, 2]}  # AWV_Texte 1 Systemstoerung、2 keine_Sensorsicht
+  awv_text_fault_2: {can_id: 681, src: [2], start_bit: 24, length: 3, values: [1, 2]}
+  awv_prestage_0:  {can_id: 279, src: [0], start_bit: 40, length: 1, values: [1]}   # ACC_10 AWV_Vorstufe
+  awv_prestage_2:  {can_id: 279, src: [2], start_bit: 40, length: 1, values: [1]}
+flag_context_s: 3.0
+flag_max_events_per_segment: 20
+
+acc:
+  active_values: [3, 4]     # ACC_Status_ACC が 3 (regelt)・4 (override) を作動とみなす
+  cause_window_s: [-0.5, 0.2]

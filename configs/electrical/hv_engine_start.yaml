@@ -1,0 +1,35 @@
+# HV のエンジンの始動・停止 (動力源の切り替え) の前後で、意図しない駆動力・加速度の変動が出るか (scripts/electrical/hv_engine_start.py)。
+# 信号の定義は configs/acc_handover/toyota_scan.yaml と同じ (opendbc の DBC。出典の sha256 はそちら)。閾値はすべて暫定。
+
+root: raw_data/comma_car_segments/segments
+segments_from: [out/acc_handover/20261208_r2_toyota_scan, out/acc_handover/20261208_r7_toyota_scan]   # segments.csv の hv 列で HV を選ぶ
+sample_per_key: 600         # 低コストの確認のための標本 (乱数の種で再現)
+seed: 7
+grid_hz: 20.0
+max_hold_s: 0.6
+
+signals:
+  speed_kmh:         {can_id: 180, src: [0], start_bit: 47, length: 16, signed: false, factor: 0.01}   # SPEED
+  engine_running:    {can_id: 452, src: [0], start_bit: 27, length: 1}                                # ENGINE_RUNNING (0x1C4)
+  fdrvreal:          {can_id: 295, src: [0], start_bit: 26, length: 11, signed: true, factor: 25.0}   # 車輪の駆動力 (N)。単位は運動方程式で確認済み (docs/cold_regen_prius_signals.md、out/electrical/20261208_r9_hv_blend_dip)
+  brake_force:       {can_id: 166, src: [0], start_bit: 23, length: 8, factor: 40.0}                  # 摩擦ブレーキの力 (N)
+  gas_pedal_hyb:     {can_id: 581, src: [0], start_bit: 23, length: 8, factor: 0.005}                 # GAS_PEDAL_HYBRID (0〜1)
+  cruise_active:     {can_id: 466, src: [0], start_bit: 5, length: 1}                                 # PCM_CRUISE CRUISE_ACTIVE
+
+events:
+  min_speed_kmh: 10.0
+  window_s: [-3.0, 3.0]     # 保存する窓
+  eval_s: [-0.5, 1.5]       # 評価の区間 (切り替えから)
+  base_s: [-2.0, -0.5]      # 基準の区間
+  gas_steady_range: 0.05    # 評価と基準の区間で、アクセルの最大−最小がこれ以下 (運転者の要求が一定)
+  no_brake_n: 0.0           # 摩擦ブレーキの力がこれ以下 (ブレーキなし)
+  accel_smooth_s: 0.2
+  hp_window_s: 1.0          # 加速度の高域成分 = 加速度 − 1 s の中心の移動平均
+controls:
+  per_segment: 3            # 1 本あたりの比較の時刻の数 (同じ条件、切り替えの前後 3 s を除く)
+  exclude_s: 3.0
+candidate:
+  control_quantile: 0.995   # 比較の分布のこの分位を超えたら候補 (指標ごと)
+figures:
+  top_n: 8
+  font: YuGothic
