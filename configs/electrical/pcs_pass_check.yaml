@@ -1,0 +1,10 @@
+# PCS の作動で、静止物を含む物体だけで TTC ≤ 3 s だった回に、自車がその位置を通り過ぎたかの確認 (physics-reviewer #1)。
+#   uv run python scripts/electrical/pcs_pass_check.py --config configs/electrical/pcs_pass_check.yaml --out out/electrical/<run>
+scan_config: configs/acc_handover/toyota_scan.yaml
+classified_csv: out/electrical/20261208_r15_pcs_check/pcs_classified.csv
+ttc_ok_s: 3.0             # r15 と同じ
+static_abs_v_mps: 2.0     # 物体の絶対速度 (自車速 + 相対速度) がこれ以下なら静止物とみなす (暫定)
+travel_s: 6.0             # 作動からこの時間の自車の進んだ距離を見る
+pass_margin_m: 5.0        # d0 + この距離以上進めば、物体の位置を通り過ぎたとみなす
+stopped_kmh: 3.0          # 期間中の最低速度がこれ以下なら止まったとみなす
+smooth_s: 0.3             # 減速を出す前の車速の移動平均

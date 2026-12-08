@@ -1,0 +1,34 @@
+# 後付けの装置 (openpilot) の停止による電子制御の機能の喪失の 1 場面を、信号を同期させて図にする。
+#   uv run python scripts/electrical/device_stop_event.py --config configs/electrical/device_stop_event.yaml --out out/electrical/<run>
+# 定義の出典: opendbc (MIT) の DBC。sha256 は configs/acc_handover/toyota_scan.yaml の冒頭と同じ版
+#   _toyota_2017.dbc (818872b1…): KINEMATICS 0x24、STEER_ANGLE_SENSOR 0x25、SPEED 0xB4、STEER_TORQUE_SENSOR 0x260、PCM_CRUISE_2 0x1D3
+#   _toyota_adas_standard.dbc (432ca7e0…): PCM_CRUISE 0x1D2、STEERING_LKA 0x2E4
+#   toyota_nodsu_pt.dbc (d513d18b…): EPS_STATUS 0x262 LKA_STATE の値の表 (5 active、9 temporary_fault2、11 lka_missing_unavailable2、3 lka_missing_unavailable、1 standby)
+# src: 0 = 車のバス 0 で受信、128 = openpilot (panda) がバス 0 に送信。表記はすべて Motorola (@0)
+
+root: raw_data/comma_car_segments/segments
+seg: ec316cf25c1449ba/00000007--ae815694e4/8
+t_ref: 525.94             # EPS の LKA_STATE が 5 から 9 になった時刻 (rlog の時刻 [s])。図の 0 s
+window_s: [-10.0, 15.0]
+zoom_s: [-1.5, 3.0]
+rate_bin_s: 0.05          # 受信・送信のフレームの数を数える幅
+driver_torque_onset: 100  # 運転者のトルク (生の値) の絶対値がこれを超えた最初の時刻を「運転者の操舵の始まり」の目安とする (暫定)
+route_segments: [3, 4, 8, 10, 12, 13, 14, 15, 16]   # 手元にあるこのルートの本 (9・11 は無い)
+
+signals:
+  speed_kmh:    {can_id: 180, src: [0], start_bit: 47, length: 16, factor: 0.01}                       # SPEED
+  ax:           {can_id: 36,  src: [0], start_bit: 17, length: 10, factor: 0.03589, offset: -18.375}  # KINEMATICS ACCEL_X (注記 "x-axis accel"。符号・目盛りは未確認)
+  ay:           {can_id: 36,  src: [0], start_bit: 33, length: 10, factor: 0.03589, offset: -18.375}  # KINEMATICS ACCEL_Y (符号未確認)
+  yaw:          {can_id: 36,  src: [0], start_bit: 1,  length: 10, factor: 0.244, offset: -125.0}     # KINEMATICS YAW_RATE [deg/s] (注記 "verify"。符号未確認)
+  steer_angle:  {can_id: 37,  src: [0], start_bit: 3,  length: 12, signed: true, factor: 1.5}         # STEER_ANGLE_SENSOR STEER_ANGLE [deg]
+  steer_rate:   {can_id: 37,  src: [0], start_bit: 35, length: 12, signed: true}                      # STEER_RATE [deg/s]
+  torque_eps:   {can_id: 608, src: [0], start_bit: 47, length: 16, signed: true}                      # STEER_TORQUE_EPS (単位なし)
+  torque_drv:   {can_id: 608, src: [0], start_bit: 15, length: 16, signed: true}                      # STEER_TORQUE_DRIVER (単位なし)
+  lka_state:    {can_id: 610, src: [0], start_bit: 31, length: 7}                                     # EPS_STATUS LKA_STATE
+  cmd_torque:   {can_id: 740, src: [128], start_bit: 15, length: 16, signed: true}                    # STEERING_LKA STEER_TORQUE_CMD (openpilot の送信)
+  steer_req:    {can_id: 740, src: [128], start_bit: 0,  length: 1}                                   # STEERING_LKA STEER_REQUEST
+  accel_cmd:    {can_id: 835, src: [128], start_bit: 7,  length: 16, signed: true, factor: 0.001}     # ACC_CONTROL ACCEL_CMD [m/s²] (openpilot の送信)
+  cruise_active: {can_id: 466, src: [0], start_bit: 5,  length: 1}                                    # PCM_CRUISE CRUISE_ACTIVE
+  cruise_state: {can_id: 466, src: [0], start_bit: 55, length: 4}                                     # PCM_CRUISE CRUISE_STATE (8 adaptive engaged、0 off)
+  main_on:      {can_id: 467, src: [0], start_bit: 15, length: 1}                                     # PCM_CRUISE_2 MAIN_ON
+  acc_faulted:  {can_id: 467, src: [0], start_bit: 47, length: 1}                                     # PCM_CRUISE_2 ACC_FAULTED

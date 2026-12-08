@@ -18,6 +18,7 @@
 | 低温時の回生制限 | [cold_regen.md](cold_regen.md) | 調査中 | (未登録) |
 | ハイドロプレーニング | [hydroplaning.md](hydroplaning.md) | 調査中 | I |
 | ACC の解除と運転者への引き継ぎ | [acc_handover.md](acc_handover.md) | 一区切り (代表的なリスク場面の可視化まで、2026-12-08) | (未登録) |
+| 後付けの装置の停止による電子制御の機能の喪失 | [aftermarket_control_loss.md](aftermarket_control_loss.md) | 調査中 (観測した 1 場面の記録まで、2026-12-08) | (未登録) |
 
 ## 2. 現象 × 工程の文書
 
@@ -33,6 +34,7 @@
 | 低温時の回生制限 | (カード。詳細は S1 の成果物 `reports/ca/ai_dev_structure/eval/results/120b07/t1_cold_regen.md`) | `comma_car_segments`、`tum_bmw_i3` | `tum_bmw_i3` (信号の検証)、`cold_regen_prius_signals`、`cold_regen_prius_screen` (候補の抽出の設計) | `cold_regen_tum_physics` | — | — |
 | ハイドロプレーニング | — | `openlka_access` | — | — | — | — |
 | ACC の解除・引き継ぎ | `electrical_control_candidates` (A1) | `comma_car_segments` | (カード §7) | — | — | — |
+| 後付けの装置の停止 | `electrical_control_candidates` (§8.1) | `comma_car_segments` | (カード §7) | — | — | — |
 
 (名前はすべて `docs/<名前>.md`。1 つの文書が複数の工程にまたがるときは、主な工程に置いた)
 

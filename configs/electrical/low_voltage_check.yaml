@@ -1,0 +1,18 @@
+# 走行中に 12 V が 11.0 V 未満まで落ちた本 (r16 の標本で 6 本、トヨタ 2 台) の車両の挙動・制御の機能の簡易確認。
+#   uv run python scripts/electrical/low_voltage_check.py --config configs/electrical/low_voltage_check.yaml --out out/electrical/<run>
+# 信号の定義は configs/electrical/device_stop_event.yaml と同じ DBC。
+survey_csv: out/electrical/20261208_r16_voltage_survey/segments_voltage.csv
+root: raw_data/comma_car_segments/segments
+v_low: 11.0          # r16 の dip_moving_v と同じ
+moving_kmh: 10.0
+margin_s: 2.0        # 低い時刻の前後で状態の変化を数える幅
+signals:
+  speed_kmh:     {can_id: 180, src: [0], start_bit: 47, length: 16, factor: 0.01}
+  ax:            {can_id: 36,  src: [0], start_bit: 17, length: 10, factor: 0.03589, offset: -18.375}
+  yaw:           {can_id: 36,  src: [0], start_bit: 1,  length: 10, factor: 0.244, offset: -125.0}
+  lka_state:     {can_id: 610, src: [0], start_bit: 31, length: 7}
+  cruise_active: {can_id: 466, src: [0], start_bit: 5,  length: 1}
+  main_on:       {can_id: 467, src: [0], start_bit: 15, length: 1}
+  acc_faulted:   {can_id: 467, src: [0], start_bit: 47, length: 1}
+  torque_drv:    {can_id: 608, src: [0], start_bit: 15, length: 16, signed: true}
+  torque_eps:    {can_id: 608, src: [0], start_bit: 47, length: 16, signed: true}

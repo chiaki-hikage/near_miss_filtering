@@ -1,0 +1,29 @@
+# ACC の加減速の指令に対する実際の車両応答の不足・遅延 (scripts/electrical/acc_tracking.py)。
+# 入力: scripts/acc_handover/toyota_scan.py の窓 (解除・比較・ACC の上限超え。±15 s、20 Hz)。閾値はすべて暫定。
+# 指令: openpilot の縦制御は送信 (accel_cmd_tx、送り元 128)、純正 ACC は Prius がバス 0 (DSU)、TSS2 はバス 2 (カメラ)。単位 m/s² (DBC の ACCEL_CMD)
+# 実際: 車速 (0xB4) の微分。勾配は分からないので、窓ごとの定常のずれ (指令が小さい区間の中央値) を引く
+
+scan_dirs: [out/acc_handover/20261208_r2_toyota_scan, out/acc_handover/20261208_r7_toyota_scan]
+grid_hz: 20.0
+accel_smooth_s: 0.3
+
+valid:                     # 使う時刻の条件 (運転者の上書きを除く)
+  min_speed_kmh: 5.0
+  gas_max: 0.0             # アクセル (ハイブリッド・ガソリンのどちらか) が 0
+  driver_brake: false      # 運転者のブレーキ (0x226 / 0x224) なし
+  cruise_active: true      # PCM のクルーズが作動 (openpilot のときは controlsAllowed も)
+  pcs_off: true            # PCS の作動中は除く
+
+lag:                       # 1 次遅れの時定数を窓ごとに格子で当てはめる
+  tau_grid_s: [0.1, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5]
+  offset_cmd_abs_max: 0.3  # 定常のずれ (勾配など) を、|指令| がこれ以下の区間の中央値で出す
+
+deficit:                   # 応答の不足: 遅れを入れた指令より、実際の減速が小さい
+  cmd_decel_min: 1.0       # 指令の減速 (−指令) がこれ以上
+  shortfall_min: 0.8       # (遅れを入れた指令 − 実際) の減速の不足 (m/s²)
+  shortfall_frac: 0.5      # 指令に対する割合
+  min_duration_s: 1.0
+  tau_s: 0.5               # 不足の判定に使う遅れ (当てはめの中央値を見て決める。下の結果で確認)
+figures:
+  top_n: 8
+  font: YuGothic

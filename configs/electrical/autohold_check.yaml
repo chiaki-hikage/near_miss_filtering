@@ -1,0 +1,13 @@
+# ブレーキ保持 (VW の Auto Hold) の停止から、アクセルの前に車が動いた発進の確認 (電気・電子系の候補 A6)。
+#   uv run python scripts/electrical/autohold_check.py --config configs/electrical/autohold_check.yaml --out out/electrical/<run>
+# 発進の一覧は vw_scan (r4・r5) の launches.csv。信号の定義は configs/electrical/vw_scan.yaml の signals をそのまま使う。
+# ESP_Autohold_aktiv・ACC_Status_ACC の意味は opendbc の DBC の名前・値の表まで (確かめていない)。
+
+scan_config: configs/electrical/vw_scan.yaml
+launches_csv: ["out/electrical/20261208_r4_vw_scan/part_*/launches.csv", "out/electrical/20261208_r5_vw_scan/part_*/launches.csv"]
+pre_move_s: 1.0        # 動き出しの直前のこの時間で、保持・ブレーキ・アクセル・ACC の状態を見る
+gas_on_pct: 2.0        # アクセルを踏んだとみなす開度 [%]。vw_scan の発進の定義 (5 %) より低くし、軽い踏み込みも拾う
+acc_active_values: [3, 4]   # ACC_Status_ACC の 3 制御中、4 override (どちらかのバスで、ACC の発進とみなす)
+plot_pre_s: 12.0
+plot_post_s: 6.0
+release_win_s: 0.5    # 保持の印が切れた時刻の前後で、アクセル・ブレーキを見る幅
