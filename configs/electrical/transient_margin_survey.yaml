@@ -1,0 +1,148 @@
+# 「システムとしては正常な範囲内だが、電気・電子的に過渡的で安全余裕の小さい状態」の横断的な予備調査 (2026-12-09、ユーザーの依頼)。
+#   uv run python scripts/electrical/transient_margin_survey.py --config configs/electrical/transient_margin_survey.yaml --out out/electrical/<run>
+# 整理 (観測できる信号・機構・指標・抽出の見込み) は docs/electrical_transient_margin.md。
+# 閾値はすべて予備調査の暫定値 (出典なし)。候補を拾って、正常な切り替え・記録の見かけの異常と分けるためだけに使う。
+# physics-reviewer の設計の確認 (2026-12-09) の指摘を反映した版 (r27 から)。r26 は旧版で、途中で止めた。
+
+# 標本: out/electrical/20261208_r16_voltage_survey の標本 (車両ごとに最大 6 本を乱数で選んだもの)
+sample:
+  source_csv: out/electrical/20261208_r16_voltage_survey/segments_voltage.csv
+  per_vehicle_max: 6        # r16 の標本をすべて (6,066 本)
+  seed: 20261209
+  toyota_root: raw_data/comma_car_segments/segments
+  vw_root: data/comma_car_segments_vw/segments
+
+moving_kmh: 10.0
+edge_s: 1.0                 # セグメントの始めと終わりのこの時間は数えない (起動時の診断の問い合わせなど)
+event_cap: 30               # 種類ごと・本ごとに残す候補の上限 (超えたら乱数で選ぶ。件数は全部数える)
+
+# --- 通信 (両メーカー、信号の意味に依らない) ---
+logging_gap_s: 0.05         # 全メッセージが同時に途切れたこの長さ以上の間は「記録の途切れ」(見かけ)。中の欠けは ECU の欠けと数えない
+gap:
+  min_frames: 200           # この数以上のフレームがある (バス, ID) だけ見る
+  max_period_s: 0.11        # 周期 (間隔の中央値) がこれ以下の ID だけ見る (10 Hz 以上)
+  factor: 5.0               # 周期のこの倍以上の間隔を「欠け」とする
+  min_s: 0.06
+  other_frac: 0.8           # 欠けの間に、同じバスのほかの ID が普段の率のこの割合以上流れていれば「その ID だけの欠け」
+  diag_min_id: 0x700        # これ以上の ID は診断の要求・応答 (周期送信ではない) として見ない
+load:
+  win_s: 1.0
+  jump_ratio: 1.3           # 1 s の率が本の中央値のこの倍以上で「急増」
+  bits_per_frame: 125       # 8 バイトの標準フレーム + ビットスタッフの概算 (使用率の桁を見るため)。ビットレートは panda の canSpeed
+counter:
+  seq_frac_min: 0.95        # 差が 1 の割合がこれ以上の (バス, ID) を「1 ずつ増えるカウンタ」とみなす
+  # 名前に COUNTER を含む信号。DBC の sha256 を実行前に確かめる。トヨタの DBC は opendbc (MIT) を 2026-12-08 に GitHub の master から
+  # 取得した写し (configs/acc_handover/toyota_scan.yaml と同じ)。data/opendbc/ への写しは Sandbox で拒否されたので、一時の置き場のまま。
+  # 取得元・版 (opendbc のコミット)・sha256・手で写す手順は configs/electrical/dbc_sources.yaml
+  dbcs:
+    data/opendbc/vw_mqb.dbc: 863f8e4b1bd26b4006f43f186e42f398bc7537fbfadf0b55d0edbe5ab50c2f67
+    /private/tmp/claude-501/s/516491876087/scratchpad/dbc/_toyota_2017.dbc: 818872b1c1034983f61a51460a9b175b4bfe01f3d34f537c3d21f420991a8a48
+    /private/tmp/claude-501/s/516491876087/scratchpad/dbc/toyota_tss2_adas.dbc: f9edf74785f23778c389f69fe83a4fecb8af07bfa60fdd3f0824f4d236a975a9
+    /private/tmp/claude-501/s/516491876087/scratchpad/dbc/toyota_adas.dbc: e50d02305cd62226b67d6dcd9f681b98def712eddc7929bd0011cfb1b4dae45c
+toyota_checksum_ids: {180: 8, 608: 8, 295: 8}   # CHECKSUM が最後のバイトにある ID と長さ (DBC)。toyota_checksum = (ID の各バイト + 長さ + 先頭から最後の前までのバイト) & 0xFF
+
+vw:
+  speed_kmh: {can_id: 253, src: [0], start_bit: 32, length: 16, factor: 0.01}   # ESP_21 ESP_v_Signal (Intel)
+
+# --- トヨタの信号 (Motorola。バス 0 = src 0。0x224・0x226 はバス 1 ではレーダーの物標だが、ここではバス 0 の BRAKE_MODULE として読む) ---
+toyota:
+  speed_kmh:   {can_id: 180, src: [0], start_bit: 47, length: 16, factor: 0.01}
+  wheel_fr:    {can_id: 170, src: [0], start_bit: 6,  length: 15, factor: 0.01, offset: -67.67}
+  wheel_fl:    {can_id: 170, src: [0], start_bit: 22, length: 15, factor: 0.01, offset: -67.67}
+  wheel_rr:    {can_id: 170, src: [0], start_bit: 38, length: 15, factor: 0.01, offset: -67.67}
+  wheel_rl:    {can_id: 170, src: [0], start_bit: 54, length: 15, factor: 0.01, offset: -67.67}
+  wheel_fault_fr: {can_id: 170, src: [0], start_bit: 7,  length: 1}
+  wheel_fault_fl: {can_id: 170, src: [0], start_bit: 23, length: 1}
+  wheel_fault_rr: {can_id: 170, src: [0], start_bit: 39, length: 1}
+  wheel_fault_rl: {can_id: 170, src: [0], start_bit: 55, length: 1}
+  angle_37:    {can_id: 37,  src: [0], start_bit: 3,  length: 12, signed: true, factor: 1.5}
+  rate_37:     {can_id: 37,  src: [0], start_bit: 35, length: 12, signed: true}          # deg/s
+  angle_608:   {can_id: 608, src: [0], start_bit: 31, length: 16, signed: true, factor: 0.0573}
+  angle_init_608: {can_id: 608, src: [0], start_bit: 3, length: 1}                       # Prius は常に 1 (EPS の舵角が埋まっていない)
+  drv_torque:  {can_id: 608, src: [0], start_bit: 15, length: 16, signed: true}          # 単位なし
+  eps_torque:  {can_id: 608, src: [0], start_bit: 47, length: 16, signed: true}          # 単位なし。尺度は車種で違う (openpilot の EPS_SCALE)
+  steer_override: {can_id: 608, src: [0], start_bit: 0, length: 1}
+  yaw_raw:     {can_id: 36,  src: [0], start_bit: 1,  length: 10}
+  ay_raw:      {can_id: 36,  src: [0], start_bit: 33, length: 10}
+  ax_raw:      {can_id: 36,  src: [0], start_bit: 17, length: 10}
+  gvc:         {can_id: 800, src: [0], start_bit: 39, length: 8, signed: true, factor: 0.04}   # VSC1S07 GVC (m/s²。意味は名前と単位まで)
+  steer_req_tx: {can_id: 740, src: [128], start_bit: 0, length: 1}
+  steer_cmd_tx: {can_id: 740, src: [128], start_bit: 15, length: 16, signed: true}
+  lka_state:   {can_id: 610, src: [0], start_bit: 31, length: 7}
+  cruise_active: {can_id: 466, src: [0], start_bit: 5, length: 1}
+  main_on:     {can_id: 467, src: [0], start_bit: 15, length: 1}
+  acc_faulted: {can_id: 467, src: [0], start_bit: 47, length: 1}
+  accel_cmd_tx:   {can_id: 835, src: [128], start_bit: 7, length: 16, signed: true, factor: 0.001}   # openpilot の縦の制御
+  accel_cmd_cam:  {can_id: 835, src: [2],   start_bit: 7, length: 16, signed: true, factor: 0.001}   # TSS2 の標準の ACC (カメラ)
+  accel_cmd_bus0: {can_id: 835, src: [0],   start_bit: 7, length: 16, signed: true, factor: 0.001}   # TSS-P の標準の ACC (DSU)
+  brake_548:   {can_id: 548, src: [0], start_bit: 5,  length: 1}
+  brake_550:   {can_id: 550, src: [0], start_bit: 37, length: 1}
+  gas_hyb:     {can_id: 581, src: [0], start_bit: 23, length: 8, factor: 0.005}
+  gas_ice:     {can_id: 705, src: [0], start_bit: 55, length: 8, factor: 0.005}
+  gas_released: {can_id: 466, src: [0], start_bit: 4, length: 1}
+  blinker:     {can_id: 1556, src: [0], start_bit: 29, length: 2}
+  abs:         {can_id: 800, src: [0], start_bit: 2, length: 1}       # VSC1S07 FABS
+  vsc_m:       {can_id: 800, src: [0], start_bit: 4, length: 1}       # VSC1S07 FVSCM (DBC に注記なし。「VSC の作動」とは確かめていない)
+  engine_running: {can_id: 452, src: [0], start_bit: 27, length: 1}
+  fdrvreal:    {can_id: 295, src: [0], start_bit: 26, length: 11, signed: true, factor: 25.0}
+  brake_force: {can_id: 166, src: [0], start_bit: 23, length: 8, factor: 40.0}
+
+# 危険度の文脈 (トヨタの候補すべてに付ける)
+context:
+  smooth_s: 0.1             # ジャークの前の ax の平滑
+  outcome_s: 2.0            # この時間内の ACC の解除・LKA の一時的な故障・ジャーク・ax の最小を結果として付ける
+  lka_tmp_fault: [25, 9]    # LKA_STATE の temporary_fault・temporary_fault2
+
+# チャタリング: 値の短い反転 (両側を反対の値に挟まれた、この時間未満の続き) を数える 0/1 の信号
+chatter:
+  short_s: 0.1
+  signals: [cruise_active, main_on, acc_faulted, brake_548, brake_550, gas_released, steer_override, steer_req_tx, abs, vsc_m, engine_running,
+            wheel_fault_fr, wheel_fault_fl, wheel_fault_rr, wheel_fault_rl]
+  lka_active_value: 5
+  engage_cycle_s: 3.0       # ACC の作動→解除→作動がこの時間内 (機能のレベルのチャタリング)
+
+sensor:
+  min_kmh: 20.0
+  wheel_dev_kmh: 3.0        # 各輪の本の中の比 (タイヤ径) を補正した後の、ほかの 3 輪の中央値からの差の下限
+  wheel_dev_frac: 0.05      #   と割合の下限
+  wheel_dev_min_s: 0.3
+  wheel_max_yaw_dps: 10.0   # 旋回の内外輪差 (10 deg/s で約 1 km/h) を外す
+  stuck_s: 3.0
+  stuck_ref_range: {angle_37: [yaw, 5.0], angle_608: [yaw, 5.0], yaw: [angle_37, 20.0], ay: [yaw, 5.0], wheel: [speed, 5.0]}
+  angle_pair_jump_deg: 10.0 # 400 deg/s × 0.02 s ≈ 8 deg の時刻の差でも出うる (候補に操舵の速さを付ける)
+  angle_pair_min_s: 0.2
+  yaw_ay_resid: 1.5         # 片勾配 8〜10 % (0.8〜1.0 m/s²) + ロール (0.3〜0.5) で、カーブでは余裕が小さい
+  yaw_ay_min_s: 0.5
+  yaw_ay_max_ay: 4.0
+  yaw_ay_min_kmh: 30.0
+  ax_gvc_resid: 1.0         # 0x24 ACCEL_X と 0x320 GVC の回帰の残差 [m/s²]
+  ax_gvc_min_s: 0.5
+
+conflict:
+  steer_cmd_min: 300        # openpilot の操舵トルクの指令 (単位なし。上限 1500 とされる)
+  drv_torque_min: 200       # 運転者のトルク (単位なし。Nm との対応は不明)
+  calm_drv_max: 50          # 指令と EPS のトルクの符号の約束を確かめる区間 (運転者のトルクが小さい)
+  steer_min_s: 0.3
+  brake_cmd_pos: 0.3
+  gas_cmd_neg: -1.0
+  gas_min: 0.15
+  long_min_s: 0.3
+
+saturation:
+  steer_cmd_abs: 1450
+  steer_min_kmh: 40.0
+  steer_min_s: 0.5
+  accel_cmd: -3.45          # ACC の作動中だけ
+  accel_min_s: 0.3
+  steer_rate_dps: 90.0      # openpilot のトヨタの操舵の速さの上限とされる約 100 deg/s の手前 (値は未確認)
+  steer_rate_min_s: 0.2
+
+# 電圧 (panda が tres のときだけ。10 Hz なので 0.1 s 未満は見えない)
+voltage:
+  below_v: [12.5, 12.0, 11.5]   # 走行中にこれ未満だった時間 [s] (余裕は ECU の下限からの距離で決まるので、絶対の値で見る)
+  drop_v: 0.4               # 直前 2 s の中央値からの低下 (内部抵抗 5 mΩ × 60〜80 A で 0.3〜0.4 V の桁)
+  ref_s: 2.0
+  load_window_s: 0.3
+  ax_class: 0.3             # 加速 / 減速 / 定常 に分ける ax [m/s²] (充電の制御は運転の局面で電圧を段で変えるため)
+  eps_pct: 95               # |EPS のトルク| が本の中のこの分位以上を「大きい」(尺度が車種で違うため)
+  brake_force_high: 4000    # HV の BRAKE_FORCE [N]

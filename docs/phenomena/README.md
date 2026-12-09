@@ -18,7 +18,7 @@
 | 低温時の回生制限 | [cold_regen.md](cold_regen.md) | 調査中 | (未登録) |
 | ハイドロプレーニング | [hydroplaning.md](hydroplaning.md) | 調査中 | I |
 | ACC の解除と運転者への引き継ぎ | [acc_handover.md](acc_handover.md) | 一区切り (代表的なリスク場面の可視化まで、2026-12-08) | (未登録) |
-| 後付けの装置の停止による電子制御の機能の喪失 | [aftermarket_control_loss.md](aftermarket_control_loss.md) | 調査中 (観測した 1 場面の記録まで、2026-12-08) | (未登録) |
+| 後付けの装置の停止による電子制御の機能の喪失 | [aftermarket_control_loss.md](aftermarket_control_loss.md) | 参考事例として保留 (作動中の 1 場面と、装置の CAN の喪失 2 場面の記録まで。主な抽出の成果から除く、2026-12-09) | (未登録) |
 
 ## 2. 現象 × 工程の文書
 
@@ -43,6 +43,6 @@
 | まとまり | 文書 |
 |---|---|
 | データセットの比較 | `datasets` |
-| 新しい現象の候補の調査 | `electrical_control_candidates` (電気・電子制御。HV・内燃機関車) |
+| 新しい現象の候補の調査 | `electrical_control_candidates` (電気・電子制御。HV・内燃機関車)、`electrical_transient_margin` (正常な範囲内の過渡的な余裕の低下。2026-12-09 に終了) |
 | 出力形式・API 連携 | `near_miss_canonical_schema`、`near_miss_api_data_spec`、`near_miss_api_response_draft`、`near_miss_data_inventory`、`io_spec` |
 | 環境・構成・運用 | `environment`、`project_structure`、`roadmap`、`claude_code_settings`、`ai_dev_audit` (構成の監査) |

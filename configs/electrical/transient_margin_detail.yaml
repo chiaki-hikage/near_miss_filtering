@@ -1,0 +1,37 @@
+# 予備調査 (out/electrical/20261209_r27_transient_margin_survey) で有望とした事象の、同期した時系列の図。
+#   uv run python scripts/electrical/transient_margin_detail.py --config configs/electrical/transient_margin_detail.yaml --out out/electrical/<run>
+# 信号の定義は configs/electrical/transient_margin_survey.yaml の toyota を使い、ここで足りないものだけ足す。
+
+survey_config: configs/electrical/transient_margin_survey.yaml
+extra_signals:
+  brake_pos_550:  {can_id: 550, src: [0], start_bit: 16, length: 9}     # BRAKE_MODULE のペダルの変位 (単位不明)
+  brake_press_548: {can_id: 548, src: [0], start_bit: 43, length: 12}   # 注記 "seems prop to pedal force" (単位不明)
+  acc_braking:    {can_id: 466, src: [0], start_bit: 12, length: 1}     # PCM_CRUISE 注記 "whether brakes are being actuated from ACC command"
+  cruise_state:   {can_id: 466, src: [0], start_bit: 55, length: 4}
+  pcs_state_bus0: {can_id: 643, src: [0], start_bit: 36, length: 3}
+  acc_faulted:    {can_id: 467, src: [0], start_bit: 47, length: 1}
+
+# 種類: brake_pulse (ブレーキの印の短い立ち上がりと ACC の解除)、busoff (panda のバス 2 のバスオフ)、steer_sat (操舵の指令の上限への張り付き)
+events:
+  brake_pulse:
+    pre_s: 3.0
+    post_s: 4.0
+    items:
+      - {seg: 54a0066de4f6aa53/00000001--cd4d82b995/8,  t: 1812.139994}
+      - {seg: 54a0066de4f6aa53/00000001--cd4d82b995/8,  t: 1836.230585}
+      - {seg: 6ba79921f700d31f/00000003--a79dde953a/20, t: 1242.421783}
+      - {seg: 6ba79921f700d31f/00000002--21df7f683a/16, t: 1047.606300}
+      - {seg: 745018f3737d5694/00000009--343ee75310/411, t: 103004.477906}
+      - {seg: 745018f3737d5694/00000009--343ee75310/28, t: 79998.743827}
+  busoff:
+    items:
+      - {seg: 64f85df3765e096c/00000001--1625370c04/2}   # 走行中 (71 km/h) の 6 s に 207 回
+      - {seg: 5d1810b71a682032/00000054--024677785c/2}   # 515 回
+      - {seg: 9164b1f41b929267/00000002--dac0bf7de8/0}   # 1 回の増分 88
+      - {seg: cd970e3769ccd383/00000003--65a625289c/1}   # 本の全体で 0.1 s ごとに増え続ける (比較用)
+  steer_sat:
+    pre_s: 3.0
+    post_s: 7.0
+    items:
+      - {seg: d2de817d9350e7b9/00000000--d28a1b8add/7,  t: 669.3917}
+      - {seg: 14a8b23f850f4d11/00000245--bb89fe02dc/27, t: 40841.85}
