@@ -32,13 +32,13 @@ load:
 counter:
   seq_frac_min: 0.95        # 差が 1 の割合がこれ以上の (バス, ID) を「1 ずつ増えるカウンタ」とみなす
   # 名前に COUNTER を含む信号。DBC の sha256 を実行前に確かめる。トヨタの DBC は opendbc (MIT) を 2026-12-08 に GitHub の master から
-  # 取得した写し (configs/acc_handover/toyota_scan.yaml と同じ)。data/opendbc/ への写しは Sandbox で拒否されたので、一時の置き場のまま。
-  # 取得元・版 (opendbc のコミット)・sha256・手で写す手順は configs/electrical/dbc_sources.yaml
+  # 取得した写し (configs/acc_handover/toyota_scan.yaml と同じ)。2026-12-09 に利用者が data/opendbc/ に写した (sha256 は一致)。
+  # 取得元・版 (opendbc のコミット)・sha256 は configs/electrical/dbc_sources.yaml
   dbcs:
     data/opendbc/vw_mqb.dbc: 863f8e4b1bd26b4006f43f186e42f398bc7537fbfadf0b55d0edbe5ab50c2f67
-    /private/tmp/claude-501/s/516491876087/scratchpad/dbc/_toyota_2017.dbc: 818872b1c1034983f61a51460a9b175b4bfe01f3d34f537c3d21f420991a8a48
-    /private/tmp/claude-501/s/516491876087/scratchpad/dbc/toyota_tss2_adas.dbc: f9edf74785f23778c389f69fe83a4fecb8af07bfa60fdd3f0824f4d236a975a9
-    /private/tmp/claude-501/s/516491876087/scratchpad/dbc/toyota_adas.dbc: e50d02305cd62226b67d6dcd9f681b98def712eddc7929bd0011cfb1b4dae45c
+    data/opendbc/_toyota_2017.dbc: 818872b1c1034983f61a51460a9b175b4bfe01f3d34f537c3d21f420991a8a48
+    data/opendbc/toyota_tss2_adas.dbc: f9edf74785f23778c389f69fe83a4fecb8af07bfa60fdd3f0824f4d236a975a9
+    data/opendbc/toyota_adas.dbc: e50d02305cd62226b67d6dcd9f681b98def712eddc7929bd0011cfb1b4dae45c
 toyota_checksum_ids: {180: 8, 608: 8, 295: 8}   # CHECKSUM が最後のバイトにある ID と長さ (DBC)。toyota_checksum = (ID の各バイト + 長さ + 先頭から最後の前までのバイト) & 0xFF
 
 vw:

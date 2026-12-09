@@ -51,7 +51,7 @@
 - 出力: `out/electrical/20261209_r27_transient_margin_survey` (r26 は旧版で、途中で止めた)
 - スクリプト: `scripts/electrical/transient_margin_survey.py`、集計 `scripts/electrical/transient_margin_summary.py`
 - physics-reviewer の設計の確認 (2026-12-09) の指摘を反映した: 電圧は絶対の最小と低い時間で見る、負荷と落ち込みは運転の局面ごとに比べる、全候補に危険度の文脈 (制御の作動・速度・摩擦の使用率・運転者の関与・2 s 以内の解除と LKA の一時的な故障・ジャーク) を付ける、通信の候補を panda の取りこぼしと記録の途切れに照らす、輪速はタイヤ径を補正、指令と EPS のトルクの符号の約束を本ごとに確かめる (2,233 本で一致の割合の中央値 1.00)、候補の打ち切りを乱数にする
-- 採らなかった指摘: DBC の写しを `data/opendbc/` に置くこと (Sandbox で拒否。実行前に sha256 を確かめる形にした。取得の記録は `configs/electrical/dbc_sources.yaml`)。TRC の印 (DBC に見当たらない)
+- 採らなかった指摘: DBC の写しを `data/opendbc/` に置くこと (Sandbox で拒否。実行前に sha256 を確かめる形にした。その後、利用者が手で写した。取得の記録は `configs/electrical/dbc_sources.yaml`)。TRC の印 (DBC に見当たらない)
 
 ### 4.1 予備調査の結果 (r27。数は走行中 10 km/h 以上の候補)
 
@@ -151,7 +151,7 @@
 
 ### 6.6 再現の情報
 - 設定: `configs/electrical/transient_margin_survey.yaml`・`transient_margin_detail.yaml`
-- DBC の取得元・版 (opendbc のコミット `7ee5b97`)・置き場・sha256: `configs/electrical/dbc_sources.yaml`。トヨタの 4 本は一時の置き場にあり、残すには利用者が手で `data/opendbc/` に写す (手順は同じファイル)
+- DBC の取得元・版 (opendbc のコミット `7ee5b97`)・置き場・sha256: `configs/electrical/dbc_sources.yaml`。5 本とも `data/opendbc/` にある (トヨタの 4 本は 2026-12-09 に利用者が写し、sha256 の一致を確かめた)
 
 ## 7. 限界
 - 標本 (車両ごとに最大 6 本)。率は標本の中での値
