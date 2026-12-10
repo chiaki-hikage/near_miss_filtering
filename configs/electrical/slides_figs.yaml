@@ -1,0 +1,31 @@
+# 電気・電子制御系の報告スライドの図 (scripts/report/electrical_slides_figs.py)。新しい解析はせず、既存の結果と同じ定義で描く
+#   uv run python scripts/report/electrical_slides_figs.py --config configs/electrical/slides_figs.yaml --out reports/weekly/2026-W50/electrical_fig
+
+fig_size_in: [9.0, 3.9]   # スライドの図の枠 (configs/report_weekly.yaml の配置で、注釈を下に置くとき)
+dpi: 200
+
+# 4 枚目: 操舵の指令の上限への張り付き (out/electrical/20261209_r28_transient_margin_detail の steer_sat #0 と同じ場面・定義)
+steer_sat:
+  detail_config: configs/electrical/transient_margin_detail.yaml
+  seg: d2de817d9350e7b9/00000000--d28a1b8add/7
+  t: 669.3917
+  window_s: [-2.0, 7.0]
+  cmd_limit: 1500           # 観測された張り付きの値 (openpilot のトヨタの指令の上限とされる値)。EPS の物理的な出力の限界ではない
+  # 張り付きの判定は survey の saturation.steer_cmd_abs (1450 = 上限の 96.7 %) と同じ
+
+# 5 枚目: ACC の制動の限界と運転者の介入 (out/acc_handover/20261208_r8_full_metrics の場面 5190)
+acc_limit:
+  metrics_config: configs/acc_handover/metrics.yaml
+  candidate_csv: out/acc_handover/20261208_r8_full_metrics/candidate_scenes.csv
+  row: 5190
+  window_s: [-6.0, 4.2]
+  cmd_floor_mps2: -3.5      # 観測された openpilot の減速の指令の最小 (candidate_scenes.csv の cmd_min_pre2)
+
+# 6 枚目: 後付けの装置の通信の途絶 (r24・r31 と同じ場面・時刻の基準)
+device_stop:
+  event_config: configs/electrical/device_stop_event.yaml
+  events_csv: out/electrical/20261208_r24_device_stop_event/events.csv
+  panda_csv: out/electrical/20261209_r31_device_stop_panda_state/panda_state.csv
+  camera_canstate: c2       # この本では canState2 = カメラ側 (r31 の bus_map.json)
+  window_s: [-1.5, 3.0]
+  rate_bin_s: 0.05
