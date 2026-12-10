@@ -1,0 +1,168 @@
+# ACC の解除と運転者への引き継ぎ (acc_handover) と、故障・誤作動の印の全量の数え上げ・HV の制動の掛け替え (electrical) を、
+# commaCarSegments のトヨタ 4 車種キーで 1 回の読み出しでまとめて行う設定。
+#   uv run python scripts/acc_handover/toyota_scan.py --config configs/acc_handover/toyota_scan.yaml --key TOYOTA_PRIUS --out out/acc_handover/<run>/shard_PRIUS
+#
+# 定義の出典: opendbc (MIT) の DBC。2026-12-08 に GitHub の master から取得。sha256:
+#   _toyota_2017.dbc            818872b1c1034983f61a51460a9b175b4bfe01f3d34f537c3d21f420991a8a48
+#   _toyota_adas_standard.dbc   432ca7e0c0e42d05030042f14f0c9fd1036fed44e90f297465c51fa45032aa34
+#   toyota_tss2_adas.dbc        f9edf74785f23778c389f69fe83a4fecb8af07bfa60fdd3f0824f4d236a975a9
+#   toyota_adas.dbc             e50d02305cd62226b67d6dcd9f681b98def712eddc7929bd0011cfb1b4dae45c
+# 表記はすべて Motorola (@0)。start_bit・length・signed・factor・offset は DBC のまま。
+# src: rlog の src。0〜2 は受信したバス、128 + バスは openpilot の送信 (例 128 = openpilot がバス 0 に出したもの)。
+# 意味は DBC の名前・注記まで (確かめた度合いは docs/phenomena/acc_handover.md §7)。
+
+dataset:
+  database: raw_data/comma_car_segments/database.json
+  root: raw_data/comma_car_segments/segments
+  keys: [TOYOTA_PRIUS, TOYOTA_RAV4_TSS2, TOYOTA_COROLLA_TSS2, TOYOTA_HIGHLANDER_TSS2]
+
+grid_hz: 20.0
+max_hold_s: 0.6            # 格子に移すとき、直前の値を保つ最長の時間 (超えたら欠測)。補完はしない
+
+signals:
+  speed_kmh:         {can_id: 180, src: [0], start_bit: 47, length: 16, signed: false, factor: 0.01}        # SPEED
+  ax_kin:            {can_id: 36,  src: [0], start_bit: 17, length: 10, signed: false, factor: 0.03589, offset: -18.375}  # KINEMATICS ACCEL_X (符号・目盛り未確認。比較用)
+  yaw_kin:           {can_id: 36,  src: [0], start_bit: 1,  length: 10, signed: false, factor: 0.244, offset: -125.0}     # KINEMATICS YAW_RATE (注記 "verify"。符号未確認)
+  cruise_active:     {can_id: 466, src: [0], start_bit: 5,  length: 1}                 # PCM_CRUISE
+  cruise_state:      {can_id: 466, src: [0], start_bit: 55, length: 4}                 # 8 adaptive engaged、0 off ほか (DBC の値の表)
+  gas_released:      {can_id: 466, src: [0], start_bit: 4,  length: 1}
+  acc_braking:       {can_id: 466, src: [0], start_bit: 12, length: 1}                 # 注記 "whether brakes are being actuated from ACC command"
+  accel_net:         {can_id: 466, src: [0], start_bit: 23, length: 16, signed: true, factor: 0.0009765625}   # 注記 "net negative acceleration (braking) applied by the system if on flat ground"
+  main_on:           {can_id: 467, src: [0], start_bit: 15, length: 1}                 # PCM_CRUISE_2
+  acc_faulted:       {can_id: 467, src: [0], start_bit: 47, length: 1}                 # 注記 "1 when ACC is faulted and the PCM disallows engagement"
+  low_speed_lockout: {can_id: 467, src: [0], start_bit: 14, length: 2}                 # 1 ok、2 low speed locked
+  set_speed:         {can_id: 467, src: [0], start_bit: 23, length: 8}
+  temp_acc_faulted:  {can_id: 921, src: [0], start_bit: 15, length: 1}                 # PCM_CRUISE_SM。注記 "...Also 1 when pressing main on"
+  cruise_ctrl_state: {can_id: 921, src: [0], start_bit: 11, length: 4}                 # 値の表で 5 = faulted (多いので故障と読まない)
+  brake_pressed_550: {can_id: 550, src: [0], start_bit: 37, length: 1}                 # BRAKE_MODULE (Prius など)
+  brake_pos_550:     {can_id: 550, src: [0], start_bit: 16, length: 9}                 # ペダルの変位 (単位不明)
+  brake_pressed_548: {can_id: 548, src: [0], start_bit: 5,  length: 1}                 # BRAKE_MODULE (TSS2 の一部)
+  brake_press_548:   {can_id: 548, src: [0], start_bit: 43, length: 12}                # 注記 "seems prop to pedal force" (単位不明)
+  gas_pedal_hyb:     {can_id: 581, src: [0], start_bit: 23, length: 8, factor: 0.005}  # GAS_PEDAL_HYBRID (0〜1)
+  gas_pedal_ice:     {can_id: 705, src: [0], start_bit: 55, length: 8, factor: 0.005}  # GAS_PEDAL (0x2C1)。DBC は 0.5 %、ここでは 0〜1 にそろえる
+  accel_cmd_tx:      {can_id: 835, src: [128], start_bit: 7, length: 16, signed: true, factor: 0.001}  # openpilot が出した ACC_CONTROL
+  accel_cmd_bus0:    {can_id: 835, src: [0],   start_bit: 7, length: 16, signed: true, factor: 0.001}  # バス 0 で受信 (TSS-P では DSU = 純正 ACC)
+  accel_cmd_cam:     {can_id: 835, src: [2],   start_bit: 7, length: 16, signed: true, factor: 0.001}  # バス 2 で受信 (TSS2 のカメラの出力)
+  cancel_req_tx:     {can_id: 835, src: [128], start_bit: 24, length: 1}
+  cancel_req_bus0:   {can_id: 835, src: [0],   start_bit: 24, length: 1}
+  cancel_req_cam:    {can_id: 835, src: [2],   start_bit: 24, length: 1}
+  lead_info_d_bus0:  {can_id: 742, src: [0], start_bit: 7,  length: 13, factor: 0.05}                # LEAD_INFO (DSU)
+  lead_info_v_bus0:  {can_id: 742, src: [0], start_bit: 23, length: 12, signed: true, factor: 0.025}
+  lead_info_d_cam:   {can_id: 742, src: [2], start_bit: 7,  length: 13, factor: 0.05}                # LEAD_INFO (TSS2 のカメラ)
+  lead_info_v_cam:   {can_id: 742, src: [2], start_bit: 23, length: 12, signed: true, factor: 0.025}
+  op_engaged:        {panda: controls_allowed}
+  steer_torque_drv:  {can_id: 608, src: [0], start_bit: 15, length: 16, signed: true}
+  steer_override:    {can_id: 608, src: [0], start_bit: 0,  length: 1}
+  lka_state:         {can_id: 610, src: [0], start_bit: 31, length: 7}
+  pcs_state_bus0:    {can_id: 643, src: [0], start_bit: 36, length: 3}                 # PRE_COLLISION STATE (3 emergency_braking)
+  pcs_state_cam:     {can_id: 643, src: [2], start_bit: 36, length: 3}
+  fdrvreal:          {can_id: 295, src: [0], start_bit: 26, length: 11, signed: true, factor: 25.0}   # HV のみ (N)
+  brake_force:       {can_id: 166, src: [0], start_bit: 23, length: 8, factor: 40.0}                  # HV のみ (N)
+  engine_running:    {can_id: 452, src: [0], start_bit: 27, length: 1}
+
+# 解除の時刻の前後に保存する窓 (指標は保存した窓からあとで計算する。読み直さないため)
+window:
+  pre_s: 15.0
+  post_s: 15.0
+  # 比較の窓: ACC の作動中で、前後 window の間に解除の無いランダムな時刻を 1 本につき 1 つ
+  control_per_segment: 1
+  control_seed: 20261208
+
+# 先行車
+lead:
+  info_sources: {TOYOTA_PRIUS: bus0, TOYOTA_RAV4_TSS2: cam, TOYOTA_COROLLA_TSS2: cam, TOYOTA_HIGHLANDER_TSS2: none}   # 0x2E6 の流れるバス (out/acc_handover/20261208_r1_signal_check)
+  radar:
+    TOYOTA_PRIUS:           {bus: 1, track_first_id: 528, track_count: 16}
+    TOYOTA_RAV4_TSS2:       {bus: 1, track_first_id: 384, track_count: 16}
+    TOYOTA_COROLLA_TSS2:    {bus: 1, track_first_id: 384, track_count: 16}
+    TOYOTA_HIGHLANDER_TSS2: {bus: 1, track_first_id: 384, track_count: 16}
+  track_fields:
+    long_dist: {start_bit: 15, length: 15, signed: false, factor: 0.01}
+    lat_dist:  {start_bit: 31, length: 11, signed: true,  factor: 0.04}
+    rel_speed: {start_bit: 47, length: 12, signed: true,  factor: 0.025}
+    valid:     {start_bit: 48, length: 1}
+  # lead_from_tracks (src/near_miss/features.py) の設定。configs/detection.yaml の lead を写し、
+  # 曲率の補正だけ切った (ヨーレートとトラックの横の距離の符号を、この車種で確かめていないため)
+  select:
+    lane_half_width_m: 1.8
+    min_distance_m: 1.0
+    max_distance_m: 150.0
+    max_hold_s: 0.5
+    min_target_speed_mps: 2.0
+    min_target_speed_ratio: 0.2
+    curvature_compensation: false
+  # 静止物も外さない先行車 (停止車両への接近を拾うため。路側の物も入る)
+  select_any:
+    lane_half_width_m: 1.8
+    min_distance_m: 1.0
+    max_distance_m: 150.0
+    max_hold_s: 0.5
+    min_target_speed_mps: -1.0e9
+    min_target_speed_ratio: -1.0e9
+    curvature_compensation: false
+
+  # 動く先行車として選ばれていたトラックを、遅くなって足切りで外れても追い続ける (physics-reviewer 2026-12-08 の指摘 #3)
+  sticky:
+    min_moving_s: 2.0      # 動く先行車として続けて選ばれていた時間の下限 (暫定)
+    max_lat_m: 1.8         # 追い続ける横の距離の上限 (select の lane_half_width_m と同じ)
+    hold_s: 0.5
+
+# 必要減速度など (指標の計算は scripts/acc_handover/handover_metrics.py。ここでは acc_limit の窓の選び出しに使う)
+metrics:
+  smooth_s: 0.5            # 速度・相対速度の微分の前の中心の移動平均
+  d0_m: 2.0                # 余白 (感度のパラメータ。0 / 2 / 4 m で比べる。出典なし)
+  g_min_m: 0.5             # d − d0 がこれ以下では値を出さない (発散するため)
+  # ACC の減速の上限の目安。5 m/s 以下で 5 m/s²、20 m/s 以上で 3.5 m/s²、間は直線。
+  # ISO 15622 の要求とされる値 (physics-reviewer の知識による。原典は未確認。採る前に確かめる)。opendbc のトヨタの ACCEL_MIN は −3.5 m/s² とされる (同じく未確認)
+  acc_limit: {lo_v: 5.0, lo_a: 5.0, hi_v: 20.0, hi_a: 3.5}
+
+acc_limit_windows:
+  min_dur_s: 0.5
+  max_per_segment: 2
+
+# 故障・誤作動の印 (全量の数え上げ)。値 values のどれかになったら「立った」とみなし、立ち上がりの前後の状況を残す。
+# 名前で故障と決めない: 立ち上がりの前後の速度・減速・ブレーキ・ACC の状態と一緒に記録し、あとで物理と突き合わせる。
+flags:
+  lka_fault:          {can_id: 610, src: [0], start_bit: 31, length: 7, values: [25, 9, 17, 11, 3]}   # 値の表: 25 temporary_fault、9 temporary_fault2、17 permanent_fault、11・3 lka_missing_unavailable
+  lka_unknown:        {can_id: 610, src: [0], start_bit: 31, length: 7, not_values: [0, 1, 5, 25, 9, 17, 11, 3]}   # 値の表に無い値
+  acc_faulted:        {can_id: 467, src: [0], start_bit: 47, length: 1, values: [1]}
+  low_speed_locked:   {can_id: 467, src: [0], start_bit: 14, length: 2, values: [2]}
+  temp_acc_faulted:   {can_id: 921, src: [0], start_bit: 15, length: 1, values: [1]}
+  cruise_ctrl_5:      {can_id: 921, src: [0], start_bit: 11, length: 4, values: [5]}
+  acc_malfunction_bus0: {can_id: 835, src: [0],   start_bit: 18, length: 1, values: [1]}
+  acc_malfunction_cam:  {can_id: 835, src: [2],   start_bit: 18, length: 1, values: [1]}
+  acc_malfunction_tx:   {can_id: 835, src: [128, 129, 130], start_bit: 18, length: 1, values: [1]}
+  radar_dirty_bus0:   {can_id: 835, src: [0], start_bit: 19, length: 1, values: [1]}
+  radar_dirty_cam:    {can_id: 835, src: [2], start_bit: 19, length: 1, values: [1]}
+  pcs_emergency_bus0: {can_id: 643, src: [0], start_bit: 36, length: 3, values: [3]}
+  pcs_emergency_cam:  {can_id: 643, src: [2], start_bit: 36, length: 3, values: [3]}
+  pcs_active_bus0:    {can_id: 643, src: [0], start_bit: 41, length: 1, values: [1]}               # 注記 "set 0.5s before any braking"
+  pcs_active_cam:     {can_id: 643, src: [2], start_bit: 41, length: 1, values: [1]}
+  pcs_alarm_bus0:     {can_id: 836, src: [0], start_bit: 17, length: 1, values: [1]}               # PRE_COLLISION_2 PCSALM
+  pcs_alarm_cam:      {can_id: 836, src: [2], start_bit: 17, length: 1, values: [1]}
+  pcs_ibtrgr_cam:     {can_id: 836, src: [2], start_bit: 27, length: 1, values: [1]}
+  pcs_ibtrgr_bus0:    {can_id: 836, src: [0], start_bit: 27, length: 1, values: [1]}
+  fcw_bus0:           {can_id: 1041, src: [0], start_bit: 4, length: 1, values: [1]}              # PCS_HUD FCW
+  fcw_cam:            {can_id: 1041, src: [2], start_bit: 4, length: 1, values: [1]}
+  pcs_off_bus0:       {can_id: 1041, src: [0], start_bit: 40, length: 1, values: [1]}
+  pcs_off_cam:        {can_id: 1041, src: [2], start_bit: 40, length: 1, values: [1]}
+  abs_active:         {can_id: 800, src: [0], start_bit: 2, length: 1, values: [1]}                # VSC1S07 FABS
+  vsc_m:              {can_id: 800, src: [0], start_bit: 4, length: 1, values: [1]}                # FVSCM
+  vsc_l:              {can_id: 800, src: [0], start_bit: 0, length: 1, values: [1]}                # FVSCL
+  tsvsc:              {can_id: 800, src: [0], start_bit: 1, length: 1, values: [1]}
+  vsc_sft:            {can_id: 800, src: [0], start_bit: 3, length: 1, values: [1]}
+  pcs_brake_status:   {can_id: 800, src: [0], start_bit: 50, length: 2, not_values: [0]}           # PCSBRSTA
+  tc_disabled:        {can_id: 951, src: [0], start_bit: 13, length: 1, values: [1]}
+  vsc_disabled:       {can_id: 951, src: [0], start_bit: 12, length: 2, not_values: [0]}
+  ws_fault_fr:        {can_id: 170, src: [0], start_bit: 7,  length: 1, values: [1]}
+  ws_fault_fl:        {can_id: 170, src: [0], start_bit: 23, length: 1, values: [1]}
+  ws_fault_rr:        {can_id: 170, src: [0], start_bit: 39, length: 1, values: [1]}
+  ws_fault_rl:        {can_id: 170, src: [0], start_bit: 55, length: 1, values: [1]}
+flag_context_s: 3.0        # 立ち上がりの前後に見る時間
+flag_max_events_per_segment: 20
+
+# HV の制動の掛け替え (摩擦と回生)。ブレーキを踏んで止まるまでの区間で、速度ごとの摩擦の割合と減速の揺れを残す
+blend:
+  min_start_kmh: 25.0       # この速さ以上からブレーキで減速し始めた区間
+  stop_kmh: 2.0
+  speed_bins_kmh: [0, 5, 10, 15, 20, 30, 50]

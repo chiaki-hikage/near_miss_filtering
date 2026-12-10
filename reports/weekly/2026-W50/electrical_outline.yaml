@@ -1,0 +1,97 @@
+# 電気・電子制御系のヒヤリハット調査の報告。6 枚 (2026-12-09。構成はユーザーの案を叩き台にし、2026-12-09 の修正の指示を反映)
+# 作り方: .claude/skills/weekly-slides/SKILL.md。設定は既定の写し (文字の大きさだけ変えた: electrical_report_config.yaml)
+#   uv run python scripts/report/electrical_slides_figs.py --config configs/electrical/slides_figs.yaml --out reports/weekly/2026-W50/electrical_fig
+#   uv run --extra report python scripts/report/build_weekly_pptx.py reports/weekly/2026-W50/electrical_outline.yaml \
+#       --config reports/weekly/2026-W50/electrical_report_config.yaml --out reports/weekly/2026-W50/electrical_2026-W50.pptx
+# 図の数値は reports/weekly/2026-W50/electrical_fig/fig_values.json (既存の結果と同じ定義で読み直した値)
+
+week: 2026-W50
+title: 電気・電子制御系のヒヤリハット調査
+header: "電気・電子制御系のヒヤリハット調査 報告  |  2026-12-09"
+period_start: 2026-12-08
+period_end: 2026-12-09
+
+slides:
+  - title: 電気・電子制御系のヒヤリハット候補一覧
+    message: 故障ではなく、正常作動中に制御の余裕が一時的に減る場面を探した
+    visual:
+      image: reports/weekly/2026-W50/electrical_fig/fig1_candidates.png
+    notes:
+      - "対象は HV・エンジン車。EV・低温の回生制限、安定化制御 (ABS・VSC) の作動そのものは別テーマ"
+      - "完全故障や既存のダイアグで検出できる異常は、見つけた場合も参考事例として分ける"
+      - "異常度・原因の確信度・危険度・証拠の質は分けて評価し、1 つの点数にしない"
+    evidence:
+      - docs/electrical_control_candidates.md
+      - docs/electrical_transient_margin.md
+
+  - title: 利用データセットと選定理由
+    message: 制御の状態と通信の健全性が大量にそろう commaCarSegments を使った
+    visual:
+      table:
+        - [データ, データセットの規模, この調査で使った規模, ACC・EPS の状態・指令, 通信の健全性・12 V, 映像, 判断]
+        - [commaCarSegments トヨタ 4 車種, "全体 188,883 本・230 車種のうち 4 車種 35,227 本 (1 本 約 1 分)", "全量 35,227 本 (ACC の解除など)\n標本 5,177 本・964 台・75.6 h (横断の予備調査)", ○, ○ 10 Hz, ×, 主に使う]
+        - [commaCarSegments VW MQB 系, "同じデータセットの 23 車種 8,457 本", "全量 8,457 本 (アイドリングストップ)\n標本 889 本・165 台・13.1 h", ○, ○ 10 Hz, ×, 通信・エンジン車]
+        - [comma2k19, "2 台・33 h (公称)", 使っていない, 未確認, 未確認, ○, 補助の候補]
+        - [commaCarSegments のほかの HV 車種, "車種ごとに数十〜数千本", 使っていない (未取得), 要確認, 未確認, ×, 必要なら取得]
+        - [TUM BMW i3, 1 台, 使っていない, ×, ×, ×, 対象外 (EV)]
+      widths: [1.7, 2.0, 2.5, 1.0, 1.0, 0.55, 1.15]
+    notes:
+      - "CAN の時刻は記録の時刻で、バス上の時刻ではない。通信の健全性・電圧は後付けの装置の記録 (10 Hz)"
+      - "映像・位置・車線が無い。ACC・車線維持の作動の 34〜54 % は openpilot の制御 (純正と分けて扱う)"
+    evidence:
+      - configs/datasets/catalog.yaml
+      - docs/electrical_control_candidates.md
+      - docs/electrical_transient_margin.md
+
+  - title: ヒヤリハット候補の抽出結果
+    message: 電気・電子系の故障による事例は無く、制御の限界による候補が 2 種類残った
+    visual:
+      image: reports/weekly/2026-W50/electrical_fig/fig3_results.png
+    notes:
+      - "候補は条件に当てはまった場面で、原因は確定していない。電気・電子系の故障と確定した事例は 0"
+      - "「異常を検出せず」は見た指標・閾値の範囲で 0 件 (例: ブレーキ保持 0/376 回、95 % 上限 約 0.8 %)"
+      - "「観測困難」は時間分解能・信号の不足によるもので、起きなかったことを意味しない"
+    evidence:
+      - docs/electrical_transient_margin.md
+      - docs/electrical_control_candidates.md
+      - out/electrical/
+      - out/acc_handover/
+
+  - title: commaCarSegments から抽出したイベント候補 ― 操舵指令の飽和
+    message: カーブで操舵指令が上限に 5.3 秒張り付き、制御の追加の余裕が 0 になった
+    visual:
+      image: reports/weekly/2026-W50/electrical_fig/fig4_steer_sat.png
+    notes:
+      - "観測: 指令が上限 (−1500) に続けて 5.3 s。運転者のトルクは小さく、車線維持・ACC は作動のまま。全体で 49 回・37 台"
+      - "区別: ±1500 は openpilot の指令の上限で、EPS の物理的な出力限界ではない。トルクは生の値 (単位なし)"
+      - "未確認: 車線の位置が無く、外側へ寄ったかは不明。故障ではなく設計範囲の作動 (参考候補)"
+    evidence:
+      - docs/electrical_transient_margin.md
+      - out/electrical/20261209_r28_transient_margin_detail/
+      - reports/weekly/2026-W50/electrical_fig/fig_values.json
+
+  - title: commaCarSegments から抽出したイベント候補 ― ACC 制動限界と運転者介入
+    message: 先行車の急減速で減速指令が上限に達し、運転者がブレーキで補った
+    visual:
+      image: reports/weekly/2026-W50/electrical_fig/fig5_acc_limit.png
+    notes:
+      - "観測: 必要な減速は最大 6.9 m/s² で、指令の上限を 2.6 s 超えた。運転者のブレーキで最大 8.7 m/s²、最小 TTC 2.2 s"
+      - "区別: 電子制御の故障・誤作動ではなく、openpilot の指令の上限での引き継ぎ。先行車の急減速による一般的なヒヤリハットと重なる"
+      - "確度: 候補 24 場面のうち上限と整合する 2 場面の 1 つ。先行車の検出に跳びがあり、映像は無い"
+    evidence:
+      - docs/phenomena/acc_handover.md
+      - out/acc_handover/20261208_r8_full_metrics/
+      - reports/weekly/2026-W50/electrical_fig/fig_values.json
+
+  - title: commaCarSegments から抽出したイベント候補 ― 通信途絶による支援喪失
+    message: (参考) 後付け装置の通信途絶で、116 km/h で操舵支援と ACC が相次いで外れた
+    visual:
+      image: reports/weekly/2026-W50/electrical_fig/fig6_device_stop.png
+    notes:
+      - "観測: カメラ側 CAN のエラー (−0.68〜−0.58 s) → 送信停止 (−0.38 s) → 操舵支援の解除 (0 s) → ACC の解除 (+0.63 s)。電圧の落ち込みなし"
+      - "未確認: エラーが停止の原因かは確定していない。運転者への表示・警報の有無は分からない"
+      - "位置づけ: 完全故障に近く既存の診断で検出されうるため参考事例。非作動の走行中にも途絶 2 場面"
+    evidence:
+      - docs/phenomena/aftermarket_control_loss.md
+      - out/electrical/20261208_r24_device_stop_event/
+      - out/electrical/20261209_r31_device_stop_panda_state/

@@ -1,0 +1,12 @@
+# ACC の解除の直後に openpilot の送信が止まった場面 (後付けの装置の停止で、操舵・ACC の支援が外れる) の確認。
+#   uv run python scripts/electrical/tx_stop_check.py --config configs/electrical/tx_stop_check.yaml --out out/electrical/<run>
+# 窓は acc_handover の走査 (解除の窓と比較の窓)。src ≥ 128 は openpilot (panda) の送信。
+scan_dirs: [out/acc_handover/20261208_r2_toyota_scan, out/acc_handover/20261208_r7_toyota_scan]
+root: raw_data/comma_car_segments/segments
+grid_hz: 20.0
+window_pre_s: 15.0
+pre_s: 2.0          # 解除の前のこの時間に
+pre_frac: 0.9       # 送信の ACC_CONTROL がこの割合以上ある
+post_s: [0.5, 3.0]  # 解除の後のこの区間に
+post_frac: 0.1      # 送信がこの割合未満
+lka_state: {can_id: 610, src: [0], start_bit: 31, length: 7}   # EPS_STATUS LKA_STATE (5 active、9・25 一時的な故障、3・11 LKA が届かない)

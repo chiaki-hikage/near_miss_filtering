@@ -1,0 +1,26 @@
+# 12 V の電源電圧の車両ごとの分布 (電気・電子系の候補 B2: 低電圧・充電不良) の低コストの確認。
+#   uv run python scripts/electrical/voltage_survey.py --config configs/electrical/voltage_survey.yaml --out out/electrical/<run>
+# 電圧は pandaStates.voltage [mV] (10 Hz)。panda が tres (comma 3 系) のときだけ電圧として使える (out/electrical/20261208_r1_signal_probe)。
+# dos の本は読んでも数えない。電圧は panda の電源端子 (OBD/ハーネス) で測った値で、バッテリーの端子の電圧ではない (配線の電圧降下を含む)。
+
+seed: 20261208
+per_vehicle_max_segments: 6     # 車両 (dongle) ごとに読む本数の上限 (標本。全量ではない)
+moving_kmh: 10.0                # 走行中とみなす車速
+min_moving_samples: 100         # 走行中の電圧の標本 (10 Hz) がこれ未満の本は、走行中の統計を出さない
+
+# 目安 (暫定)。エンジン車の走行中は発電で 13 V 台が普通だが、VW の充電の制御 (回生の充電) では 12.3〜12.8 V も普通にありうる。
+# 故障の判定には使わず、外れた本・車両を拾って見るためだけに使う。
+low_moving_v: 11.8              # 走行中の中央値がこれ未満の本を「低い」として拾う
+dip_moving_v: 11.0              # 走行中の最小がこれ未満の本を「落ち込み」として拾う
+
+vw:
+  segments_csv: ["out/electrical/20261208_r4_vw_scan/part_*/segments.csv", "out/electrical/20261208_r5_vw_scan/part_*/segments.csv"]
+  root: data/comma_car_segments_vw/segments
+  speed_kmh: {can_id: 253, src: [0], start_bit: 32, length: 16, factor: 0.01}   # ESP_21 ESP_v_Signal (Intel)
+  engine_running: {can_id: 958, src: [0], start_bit: 39, length: 1}            # Motor_14 MO_Motor_laeuft (Intel)
+
+toyota:
+  database: raw_data/comma_car_segments/database.json
+  root: raw_data/comma_car_segments/segments
+  keys: [TOYOTA_PRIUS, TOYOTA_RAV4_TSS2, TOYOTA_COROLLA_TSS2, TOYOTA_HIGHLANDER_TSS2]
+  speed_kmh: {can_id: 180, src: [0], start_bit: 47, length: 16, signed: false, factor: 0.01}   # SPEED (Motorola)

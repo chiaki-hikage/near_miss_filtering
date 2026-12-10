@@ -1,0 +1,60 @@
+# ACC の解除の前後の指標と「余裕が下がった場面」の判定 (scripts/acc_handover/handover_metrics.py)。
+# 入力は scripts/acc_handover/toyota_scan.py の窓 (解除・比較・ACC の上限超え)。閾値はすべて暫定。
+# 設計の確認: physics-reviewer 2026-12-08 (指摘の採否は docs/phenomena/acc_handover.md §7)。
+
+scan_dirs: [out/acc_handover/20261208_r2_toyota_scan, out/acc_handover/20261208_r7_toyota_scan]   # 続きを別の run で読んだら、ここに足す
+grid_hz: 20.0
+pre_s: 15.0                 # 窓の中の t0 の位置 (toyota_scan.yaml の window.pre_s と同じ)
+
+smooth_s: 0.5               # 速度・相対速度の微分の前の中心の移動平均
+d0_m: 2.0                   # 余白。感度は d0_sensitivity で見る (出典なし)
+d0_sensitivity: [0.0, 4.0]
+g_min_m: 0.5
+# ACC の減速の上限の目安 (ISO 15622 の要求とされる値。physics-reviewer の知識による。原典は未確認)
+acc_limit: {lo_v: 5.0, lo_a: 5.0, hi_v: 20.0, hi_a: 3.5}
+min_ego_speed_mps: 3.0      # これ未満では TTC・a_req を出さない (止まる直前の通常の停止で発散するため)
+
+# 指標を取る区間 (t0 からの秒)
+pre_window: [-5.0, 0.0]
+post_window: [0.0, 5.0]
+eval_window: [-3.0, 5.0]    # 「余裕が下がった」の判定に使う区間 (解除の直前から引き継ぎの後まで)
+risk_onset_search: [-10.0, 5.0]
+
+# 「余裕が下がった場面」の判定 (暫定)。主は a_req (先行車の減速を入れたもの) と ACC の上限の目安の比較。TTC は補助
+reduced_margin:
+  a_req_over_limit: 0.0     # max(a_req − a_lim(v)) がこれを超える
+  min_duration_s: 0.3       # 上の状態が続いた最短の時間
+  ttc_critical_s: 1.5       # 補助: 最小 TTC がこれ以下 (交通コンフリクトの研究の例とされる値。原典は未確認)
+
+# 解除の原因
+cause:
+  brake_window_s: [-0.3, 0.1]
+  pedal_window_s: [-0.5, 0.1]
+  main_window_s: [-0.3, 0.5]
+  cancel_window_s: [-0.5, 0.1]
+  fault_window_s: [-1.0, 1.0]
+  gas_threshold: 0.05       # アクセル (0〜1) の踏み始め
+  # ブレーキでの解除の分け方 (指摘 #8)。t0 の前の区間で、
+  #   反応: a_req > a_lim(v)、または ACC の指令が下限 (cmd_floor) に張り付いている
+  #   余裕の中: 先行車があり近づいているが、上の条件にならない
+  #   意図: 先行車がいない、または離れていく
+  brake_split_window_s: [-1.0, 0.0]
+  cmd_floor_margin: 0.2     # ACC の指令 ≤ −(a_lim − margin) を「下限に張り付き」とみなす
+
+# 比較の窓の条件をそろえる区分 (指摘 #9)
+strata:
+  speed_bins_kmh: [0, 30, 60, 90, 200]
+
+figures:
+  top_n_per_class: 6
+  font: YuGothic
+
+# 先行車の入れ替わり (割り込み・レーダーのトラックの切替) の検出 (r6 で追加)。
+# 跳びの前後 hold_s では先行車の減速 (微分) を使わず、先行車を一定速とみなす。
+# 理由: r5 で、割り込みの瞬間の距離・相対速度の跳びの微分が a_req を 8 m/s² 台に押し上げていた (RAV4 の例)。
+# 値は暫定: 20 Hz の 1 刻みで 2 m (= 40 m/s) や 1 m/s (= 20 m/s²) は、同じ物体では起きない
+lead_jump: {d_step_m: 2.0, v_step_mps: 1.0, hold_s: 0.6}
+
+# 同じ場面の解除をまとめる (r8 で追加)。同じセグメントで t0 の差がこれ以内なら 1 つの場面。
+# 理由: openpilot の解除の 1〜1.5 s 後に純正のクルーズも切れ、同じ場面を 2 回数えていた (r6 の 233/234 など)
+scene_gap_s: 3.0

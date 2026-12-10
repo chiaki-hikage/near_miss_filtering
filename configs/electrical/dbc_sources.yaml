@@ -1,0 +1,50 @@
+# 電気・電子系の解析 (configs/electrical/*、configs/acc_handover/toyota_scan.yaml) で使う DBC の取得の記録。
+# 取得元: commaai/opendbc (GitHub、MIT License)。取得時は master の raw.githubusercontent.com から取った。
+# 版: 2026-12-09 に GitHub の API で、取得日の時点の master の先頭のコミットを調べ、そのコミットのファイルの sha256 が
+#     手元の写しと 5 本とも一致することを確かめた (vw_mqb.dbc は 2026-09-16 以後変わっていないので、取得日 2026-12-02 の版と同じ内容)。
+# 置き場: data/opendbc/ (保護の一覧にある)。トヨタの 4 本は、data/opendbc/ への写しが Sandbox (auto モード) で拒否されたので、
+#     2026-12-09 に利用者が手で写した (5 本とも sha256 が下の値と一致することを同日に確かめた)。r27〜r32 の実行は、同じ内容の一時の置き場の写しを使った。
+
+repository: https://github.com/commaai/opendbc
+license: MIT
+commit: 7ee5b97b6e8b6d456c2c257bf55ec481d99de42c   # master の先頭 (2026-12-05T05:02:05Z)。取得日 2026-12-08 の時点の master と同じ
+checked: 2026-12-09
+
+files:
+  - name: _toyota_2017.dbc
+    repo_path: opendbc/dbc/generator/toyota/_toyota_2017.dbc
+    last_change_commit: 197e434625c16ec6622f82fca789b7001463f931   # 2026-05-09
+    fetched: 2026-12-08
+    local_path: data/opendbc/_toyota_2017.dbc
+    sha256: 818872b1c1034983f61a51460a9b175b4bfe01f3d34f537c3d21f420991a8a48
+  - name: _toyota_adas_standard.dbc
+    repo_path: opendbc/dbc/generator/toyota/_toyota_adas_standard.dbc
+    last_change_commit: 462b5e70fbbb60a7f471d43d9a3b13971e61fac7   # 2025-01-10
+    fetched: 2026-12-08
+    local_path: data/opendbc/_toyota_adas_standard.dbc
+    sha256: 432ca7e0c0e42d05030042f14f0c9fd1036fed44e90f297465c51fa45032aa34
+  - name: toyota_tss2_adas.dbc
+    repo_path: opendbc/dbc/toyota_tss2_adas.dbc
+    last_change_commit: 75889fd92837   # 2026-06-11 (先頭 12 桁)
+    fetched: 2026-12-08
+    local_path: data/opendbc/toyota_tss2_adas.dbc
+    sha256: f9edf74785f23778c389f69fe83a4fecb8af07bfa60fdd3f0824f4d236a975a9
+  - name: toyota_adas.dbc
+    repo_path: opendbc/dbc/toyota_adas.dbc
+    last_change_commit: 75889fd92837   # 2026-06-11 (先頭 12 桁)
+    fetched: 2026-12-08
+    local_path: data/opendbc/toyota_adas.dbc
+    sha256: e50d02305cd62226b67d6dcd9f681b98def712eddc7929bd0011cfb1b4dae45c
+  - name: vw_mqb.dbc
+    repo_path: opendbc/dbc/vw_mqb.dbc
+    last_change_commit: 52f5d03dde29   # 2026-09-16 (先頭 12 桁)
+    fetched: 2026-12-02
+    local_path: data/opendbc/vw_mqb.dbc
+    sha256: 863f8e4b1bd26b4006f43f186e42f398bc7537fbfadf0b55d0edbe5ab50c2f67
+
+# 取り直す手順 (利用者の端末で。data/opendbc/ は保護の一覧にあるので Claude からは書けない):
+#   C=7ee5b97b6e8b6d456c2c257bf55ec481d99de42c
+#   for p in generator/toyota/_toyota_2017.dbc generator/toyota/_toyota_adas_standard.dbc toyota_tss2_adas.dbc toyota_adas.dbc; do
+#     curl -fsS -A near-miss-research-script/0.1 -o data/opendbc/$(basename $p) https://raw.githubusercontent.com/commaai/opendbc/$C/opendbc/dbc/$p
+#   done
+#   shasum -a 256 data/opendbc/*.dbc   # 上の sha256 と一致することを確かめる

@@ -129,6 +129,7 @@ pytest の単体試験。ファイル名は `test_<対象>.py`。試験の基準
 
 - `weekly/YYYY-Www/`: 週次報告。原稿 `notes.md` (人が書く)、構成案 `outline.yaml` (合意したもの)、`changes.md` (前回報告からの変更点。`scripts/report/weekly_changes.py` が Git の履歴と実験索引から作る) は git 管理。PPT (`scripts/report/build_weekly_pptx.py` が構成案から作る) は当面 git 管理外
 - スライドの作り方は skill `.claude/skills/weekly-slides/SKILL.md` (git 管理)。作る時期はユーザーが指定し、構成案に合意してから作る
+- スライドに貼る代表イベントの動画 (映像の無いイベント。CAN などの実測から模式の場面とグラフを描く) の作り方は skill `.claude/skills/scene-video/SKILL.md`。映像があるイベントは対象外 (構成が違う)
 - `ca/`: AI 駆動開発の活用事例・ノウハウ・課題 (C&A 目標 2)
 - 長期の状況は `docs/roadmap.md`、セッション間の引き継ぎは直下の `claude-progress.md`
 

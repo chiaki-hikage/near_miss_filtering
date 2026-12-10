@@ -184,3 +184,96 @@ def _car_params_dict(cp: Any) -> dict[str, Any]:
             continue
         out[f] = v if isinstance(v, (int, float, bool, str)) else str(v)
     return out
+
+
+def complete_prefix(raw: bytes) -> bytes:
+    """capnp の連続したメッセージをたどり、最後の完全なメッセージまでを返す (途中で切れた rlog 用)。
+
+    VW の rlog の約 4 割は最後のメッセージが途中で切れている (2026-12-02 の確認。
+    scripts/hydroplaning/vw_signal_check.py の同名の処理と同じ)。切れた分は捨て、補わない。
+    """
+    import struct
+
+    off, n = 0, len(raw)
+    while off + 4 <= n:
+        nseg = struct.unpack_from("<I", raw, off)[0] + 1
+        hdr = 4 + 4 * nseg
+        hdr += (8 - hdr % 8) % 8
+        if off + hdr > n:
+            break
+        size = sum(struct.unpack_from(f"<{nseg}I", raw, off + 4)) * 8
+        if off + hdr + size > n:
+            break
+        off += hdr + size
+    return raw[:off]
+
+
+@dataclass
+class RlogExt:
+    """read_rlog_ext の戻り値。送信フレーム (src >= 128) も含めた生 CAN と、panda の状態の時系列。"""
+
+    can: RawCanFrames
+    car_params: dict[str, Any]
+    panda: dict[str, np.ndarray]
+    truncated_bytes: int = 0
+
+
+def read_rlog_ext(path: str | Path, tolerant: bool = False, schema_dir: str | None = None) -> RlogExt:
+    """rlog を 1 回だけ読み、生 CAN・carParams・pandaStates (作動・電圧など) を返す。
+
+    read_rlog と違い、pandaStates の controlsAllowed・alternativeExperience・voltage・pandaType も残す。
+    voltage は panda が測った電源電圧 [mV]。pandaType が dos では電圧らしくない値になる (out/electrical/20261208_r1)。
+    tolerant=True のときは、途中で切れた最後のメッセージを捨てて読む。
+    """
+    path = Path(path)
+    schema = load_schema(schema_dir)
+    raw = _decompress(path)
+    cut = complete_prefix(raw) if tolerant else raw
+    T: list[float] = []
+    A: list[int] = []
+    D: list[bytes] = []
+    S: list[int] = []
+    pt: list[float] = []
+    pca: list[int] = []
+    palt: list[int] = []
+    pv: list[int] = []
+    ptype: list[str] = []
+    car_params: dict[str, Any] = {}
+    for msg in schema.Event.read_multiple_bytes(cut):
+        which = msg.which()
+        if which == "can":
+            t = msg.logMonoTime * NS
+            for f in msg.can:
+                T.append(t)
+                A.append(f.address)
+                D.append(bytes(f.dat))
+                S.append(f.src)
+        elif which == "pandaStates":
+            if len(msg.pandaStates) == 0:
+                continue
+            ps = msg.pandaStates[0]
+            pt.append(msg.logMonoTime * NS)
+            pca.append(int(ps.controlsAllowed))
+            palt.append(int(ps.alternativeExperience))
+            pv.append(int(ps.voltage))
+            ptype.append(str(ps.pandaType))
+        elif which == "carParams":
+            car_params = _car_params_dict(msg.carParams)
+            try:
+                car_params["pcmCruise"] = bool(msg.carParams.pcmCruise)
+            except Exception:
+                pass
+    can = RawCanFrames(
+        t=np.asarray(T, dtype=float),
+        address=np.asarray(A, dtype=np.int64),
+        payload_u64=_payloads_to_u64(D),
+        src=np.asarray(S, dtype=np.int64),
+    )
+    panda = {
+        "t": np.asarray(pt, dtype=float),
+        "controls_allowed": np.asarray(pca, dtype=float),
+        "alternative_experience": np.asarray(palt, dtype=float),
+        "voltage_mv": np.asarray(pv, dtype=float),
+        "panda_type": np.asarray(ptype, dtype=object),
+    }
+    return RlogExt(can=can, car_params=car_params, panda=panda, truncated_bytes=len(raw) - len(cut))

@@ -1,0 +1,52 @@
+{
+ "steer_sat": {
+  "seg": "d2de817d9350e7b9/00000000--d28a1b8add/7",
+  "sat_start_s": 4.978999538707285e-05,
+  "sat_end_s": 5.320049789990549,
+  "sat_cont_s": 5.34,
+  "sat_total_in_window_s": 5.58,
+  "cmd_at_sat": -1500.0,
+  "ratio_min_in_sat_pct": 96.66666666666667,
+  "speed_kmh_mean_sat": 89.6421863799283,
+  "ay_absmax_sat": 3.6601,
+  "drv_absmax_sat": 164.0,
+  "drv_frac_over100_sat": 0.11827956989247312,
+  "eps_absmedian_sat": 2396.0,
+  "lka_state_min": 5.0,
+  "cruise_active_min": 1.0
+ },
+ "acc_limit": {
+  "row": 5190,
+  "seg": "60420f22c3f8e870/000002c9--6c82a81df3/5/s",
+  "key": "TOYOTA_PRIUS",
+  "controller": "openpilot",
+  "v0_kmh": 133.33999633789062,
+  "cmd_min_observed": -3.5,
+  "t_cmd_reaches_floor_s": -0.9,
+  "a_req_max": 6.902125305812602,
+  "a_req_over_floor_max": 3.4021253058126018,
+  "a_req_over_floor_s": 2.6,
+  "t_brake_s": 0.05,
+  "a_act_max_after": 8.654041482944699,
+  "ttc_min": 2.176922965002721,
+  "lead_decel_max": 4.888890198987035,
+  "t_risk_onset": -0.5,
+  "lead_jump_in_eval": true
+ },
+ "device_stop": {
+  "seg": "ec316cf25c1449ba/00000007--ae815694e4/8",
+  "err_first_between": [
+   -0.6834676990000617,
+   -0.5843511020000278
+  ],
+  "last_tx_s": -0.384,
+  "log_gap": [
+   -0.373,
+   0.0
+  ],
+  "lka_fault_s": 0.0,
+  "acc_off_s": 0.627,
+  "driver_torque_onset_s": 2.261,
+  "err_rate_median_after": 4534.003415690591
+ }
+}
