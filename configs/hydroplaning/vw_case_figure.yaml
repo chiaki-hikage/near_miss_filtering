@@ -1,0 +1,13 @@
+# VW の雨の輪速のずれの事象 1 件の説明用の図 (scripts/hydroplaning/vw_case_figure.py)。
+# 2026-12-14: Golf 96 km/h (r16 の 5 位、r7 の雨の最上位) を、前後の輪速の比の時間変化と、変速の有無の確かめで描く。
+segment: 434df3000c5d36ff/00000114--f8f36990f3/13
+label: "VW Golf Mk7、約 96 km/h、ワイパー作動中、外気温 12.5 ℃ (commaCarSegments、映像なし)"
+event: {t_start: 46.4, duration_s: 0.4}      # r16 の rain_events_ranked_full.csv の t_start・duration_s
+window_s: [40.0, 52.0]                        # 図の時刻の範囲 (セグメントの中の時刻)
+ratio_ref_s: [42.0, 45.0]                     # 回転数 ÷ 輪速の基準 (事象の前の定速の区間の中央値)
+threshold_pct: 1.0                            # r7 の抽出の閾値 (前後の比のずれ 1%)
+# 足す信号 (opendbc の vw_mqb.dbc。値の表・注記は無い)
+extra_signals:
+  RPM:       {can_id: 168, start_bit: 48, length: 16, factor: 0.25}   # Motor_12 MO_Drehzahl_01 (単位 1/min)
+  GE_ZIEL:   {can_id: 173, start_bit: 60, length: 4}                  # Getriebe_11 GE_Zielgang (目標のギア。番号の意味は未確認)
+  GE_SCHALT: {can_id: 173, start_bit: 47, length: 2}                  # Getriebe_11 GE_Schaltablauf (変速の進行。値の意味は未確認)
