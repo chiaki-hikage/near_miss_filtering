@@ -1,0 +1,20 @@
+# ブレーキの印 (0x226 BRAKE_PRESSED) の、短い間の 2 回続いた反転 (ON/OFF の繰り返し) 6 場面の確認。
+#   uv run python scripts/electrical/brake_chatter_pairs.py --config configs/electrical/brake_chatter_pairs.yaml --out out/electrical/<run>
+# 場面は予備調査 out/electrical/20261209_r27_transient_margin_survey/events_moving.csv の chatter_brake_550 のうち、
+# 同じ本で 0.1 s 未満の反転が 0.5 s 以内に続いたもの (2026-12-11 に抽出。単発の反転はチャタリングの評価から外す: ユーザーの指定)。
+# 信号の定義は survey_config の toyota と、transient_margin_detail.yaml の extra_signals を使う。
+
+survey_config: configs/electrical/transient_margin_survey.yaml
+detail_config: configs/electrical/transient_margin_detail.yaml
+pair_gap_s: 0.5        # 0.1 s 未満の反転どうしがこの時間以内なら「続いた」とみなす (抽出に使った値)
+pre_s: 3.0             # 図の左の窓
+post_s: 4.0
+zoom_s: 0.5            # 図の右の拡大の窓 (±)
+outcome_s: 2.0         # 影響を見る時間 (反転の後)
+items:
+  - {seg: 589cdd5977ef8086/00000434--5cdf6d9ad9/137, t: 113164.177691}
+  - {seg: ae63c5e43b9c81f3/00000004--15fef029a6/74,  t: 36065.998672}
+  - {seg: aeeec17f13cb4cef/00000194--106de3c2ce/36,  t: 2818.361124}
+  - {seg: b7f86551032bc8d4/00000029--9f6202943a/10,  t: 11418.289876}
+  - {seg: e0268726d50d0c05/0000000d--5ac996dfa0/12,  t: 32953.107550}
+  - {seg: f5f17136be17692e/000004c2--77b7bc54fc/16,  t: 1051.601058}

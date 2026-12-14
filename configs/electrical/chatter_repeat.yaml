@@ -1,0 +1,10 @@
+# チャタリングの数え直し: 「短時間に ON/OFF を繰り返す事象」だけを数える (2026-12-11 のユーザーの指定。単発の反転は外す)。
+#   uv run python scripts/electrical/chatter_repeat_count.py --config configs/electrical/chatter_repeat.yaml --out out/electrical/<run>
+# 入力は予備調査の候補 (0.1 s 未満の反転。両側を反対の値に挟まれた続き)。候補の打ち切り (event_cap) で落ちた候補が無いことは、
+# summary_by_kind.csv の events と events.csv の行数の一致で確かめる (スクリプトの中で確かめる)。
+
+survey_run: out/electrical/20261209_r27_transient_margin_survey
+pair_gap_s: 0.5        # 0.1 s 未満の反転どうしの始まりの間隔がこれ以下なら、同じ繰り返しのイベントにまとめる (ブレーキの 6 場面の抽出と同じ値)
+min_runs: 2            # 反転がこの数以上続いたものを「繰り返し」とする (単発は外す)
+moving_kmh: 10.0       # 予備調査と同じ。イベントの最初の反転の時刻の車速で分ける
+toyota_moving_h: 75.6  # 標本のトヨタの走行時間 (out/electrical/20261209_r27_transient_margin_survey/README.md)

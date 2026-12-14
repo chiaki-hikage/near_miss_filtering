@@ -1,0 +1,58 @@
+# 追加調査 (docs/electrical_additional_plan.md) の P0: 40 本の試し読みで、信号の有無・記録の間隔・計数の一致・特徴量の大きさを確かめる。
+#   uv run python scripts/electrical/additional_p0_probe.py --config configs/electrical/additional_p0_probe.yaml --out out/electrical/<run>
+# 標本は予備調査 r27 の本から、トヨタは車種キーごとに panda の型 (tres / dos) を半々、VW は車種を混ぜて乱数で選ぶ。
+
+survey_config: configs/electrical/transient_margin_survey.yaml
+segments_csv: out/electrical/20261209_r27_transient_margin_survey/segments.csv
+seed: 20261211
+toyota_per_key_per_panda: 4     # 4 車種キー × 2 型 × 4 = 32 本
+vw_n: 8
+bin_s: 0.1                      # panda の計数とフレームの数の比べる窓
+
+# 有無と周期を見るメッセージ (can_id: 名前)。src は記録のバス (0 車側、1、2 カメラ側、128 以上は openpilot の送信)
+toyota_ids:
+  36: KINEMATICS (ax・ay・yaw)
+  37: STEER_ANGLE_SENSOR
+  166: BRAKE (BRAKE_FORCE、HV)
+  295: HV の駆動力 FDRVREAL
+  466: PCM_CRUISE
+  467: PCM_CRUISE_2
+  548: BRAKE_MODULE 0x224
+  550: BRAKE_MODULE 0x226 (印・変位)
+  581: GAS_PEDAL (HV)
+  705: GAS_PEDAL (ICE)
+  608: STEER_TORQUE_SENSOR
+  610: EPS_STATUS
+  740: STEERING_LKA (openpilot の送信)
+  742: LEAD_INFO
+  800: VSC1S07 (FABS・FVSCM・GVC)
+  835: ACC_CONTROL
+  869: DSU_CRUISE (RES・SET・CANCEL のボタン)
+  1042: LKAS_HUD (LDA_SA_TOGGLE)
+  1556: BLINKERS_STATE
+  1779: ADAS_TOGGLE_STATE
+vw_ids:
+  159: LH_EPS_03
+  288: TSK_06
+  299: GRA_ACC_01 (ボタン)
+  869: BEM_05 (BEM_P_Generator 発電の電力)
+  945: DC_Hybrid_01 (DC-DC の低圧側の電圧)
+  257: ESP_02
+  262: ESP_05
+
+# スイッチの操作そのものが記録に出るか (scripts/electrical/additional_p0_button_check.py)。
+# 印が実際に変わるかを、上の 40 本より多い本で数える。ビットの位置は data/opendbc/ の DBC (Motorola / Intel の番号を byte・bit に直した値)
+button_check:
+  toyota_n: 300
+  vw_n: 150
+  toyota_bits:            # [can_id, byte, bit, 名前]。DSU_CRUISE 869 は DBC の長さ 7 バイト
+    - [869, 0, 3, DSU_CRUISE.RES_BTN]
+    - [869, 0, 2, DSU_CRUISE.SET_BTN]
+    - [869, 0, 1, DSU_CRUISE.CANCEL_BTN]
+    - [869, 0, 0, DSU_CRUISE.MAIN_ON]
+    - [1779, 1, 7, ADAS_TOGGLE_STATE.OK_BUTTON_PRESSED]
+    - [1779, 3, 4, ADAS_TOGGLE_STATE.LKAS_ON_CMD]
+    - [1779, 3, 5, ADAS_TOGGLE_STATE.LKAS_OFF_CMD]
+    - [1779, 5, 0, ADAS_TOGGLE_STATE.PCS_TOGGLE_CMD]
+  vw_id: 299              # GRA_ACC_01 (Intel、先頭 4 バイトの little endian のビットの番号)
+  vw_bits: {GRA_Hauptschalter: 12, GRA_Abbrechen: 13, GRA_Tip_Setzen: 16, GRA_Tip_Hoch: 17, GRA_Tip_Runter: 18, GRA_Tip_Wiederaufnahme: 19}
