@@ -1,0 +1,224 @@
+# 電気・電子系の追加調査 (docs/electrical_additional_plan.md) の P1 (一括の読み込み) と P2 (スクリーニング) の設定。
+#   P1: uv run python scripts/electrical/additional_extract.py --config configs/electrical/additional_survey.yaml --out out/electrical/<run>
+#   P2: uv run python scripts/electrical/additional_screen.py  --config configs/electrical/additional_survey.yaml --p1 out/electrical/<P1 の run> --out out/electrical/<run>
+# 閾値はすべてスクリーニングの暫定値 (出典なし。分布で決めたものは注記に書く)。physics-reviewer の設計の確認 (A) 2026-12-11 の要対応 5 点を反映 (計画 §3.7)。
+
+# ---------------------------------------------------------------- P1
+survey_config: configs/electrical/transient_margin_survey.yaml   # 標本の根 (sample.toyota_root / vw_root) と r27 の信号の定義
+segments_csv: out/electrical/20261209_r27_transient_margin_survey/segments.csv   # 標本 6,066 本 (r27 と同じ)
+lead_config: configs/acc_handover/toyota_scan.yaml               # レーダーのトラックからの先行車 (lead・select・select_any・sticky)
+lead_grid_hz: 20.0
+
+# 保存する元の周期の信号 (記録の時刻つき)。トヨタは Motorola、VW は Intel (sign_bit は符号のビット。1 で負)
+toyota_extra:      # survey_config の toyota の信号に足すもの
+  steer_req_rej:   {can_id: 740, src: [192], start_bit: 0,  length: 1}          # panda の安全の判定で送信を止められた操舵の要求 (src 192 = 128 + 64)
+  steer_cmd_rej:   {can_id: 740, src: [192], start_bit: 15, length: 16, signed: true}
+  cruise_state:    {can_id: 466, src: [0], start_bit: 55, length: 4}
+  acc_braking:     {can_id: 466, src: [0], start_bit: 12, length: 1}
+  low_speed_lockout: {can_id: 467, src: [0], start_bit: 14, length: 2}
+  cancel_req_tx:   {can_id: 835, src: [128], start_bit: 24, length: 1}
+  cancel_req_cam:  {can_id: 835, src: [2],   start_bit: 24, length: 1}
+  cancel_req_bus0: {can_id: 835, src: [0],   start_bit: 24, length: 1}
+  brake_pos_550:   {can_id: 550, src: [0], start_bit: 16, length: 9}            # ペダルの変位 (単位不明)
+  brake_press_548: {can_id: 548, src: [0], start_bit: 43, length: 12}           # 注記 "seems prop to pedal force" (単位不明)
+  lead_info_d_bus0: {can_id: 742, src: [0], start_bit: 7,  length: 13, factor: 0.05}
+  lead_info_v_bus0: {can_id: 742, src: [0], start_bit: 23, length: 12, signed: true, factor: 0.025}
+  lead_info_d_cam:  {can_id: 742, src: [2], start_bit: 7,  length: 13, factor: 0.05}
+  lead_info_v_cam:  {can_id: 742, src: [2], start_bit: 23, length: 12, signed: true, factor: 0.025}
+  pcs_state_bus0:  {can_id: 643, src: [0], start_bit: 36, length: 3}
+  pcs_state_cam:   {can_id: 643, src: [2], start_bit: 36, length: 3}
+toyota_drop: [wheel_fr, wheel_fl, wheel_rr, wheel_rl, wheel_fault_fr, wheel_fault_fl, wheel_fault_rr, wheel_fault_rl, angle_init_608]
+
+vw:
+  speed_kmh:     {can_id: 253, src: [0], start_bit: 32, length: 16, factor: 0.01}                    # ESP_21 ESP_v_Signal
+  ax:            {can_id: 257, src: [0], start_bit: 24, length: 10, factor: 0.03125, offset: -16}    # ESP_02 ESP_Laengsbeschl (m/s²)
+  ay_g:          {can_id: 257, src: [0], start_bit: 16, length: 8, factor: 0.01, offset: -1.27}      # ESP_Querbeschleunigung (g)
+  yaw:           {can_id: 257, src: [0], start_bit: 40, length: 14, factor: 0.01, sign_bit: 54}       # ESP_Gierrate (deg/s。符号のビットの向きは仮)
+  angle:         {can_id: 134, src: [0], start_bit: 16, length: 13, factor: 0.1, sign_bit: 29}        # LWI_01 LWI_Lenkradwinkel
+  angle_rate:    {can_id: 134, src: [0], start_bit: 31, length: 9, factor: 5.0, sign_bit: 30}         # LWI_Lenkradw_Geschw (deg/s)
+  drv_torque:    {can_id: 159, src: [0], start_bit: 40, length: 10, sign_bit: 55}                     # LH_EPS_03 EPS_Lenkmoment (cNm)
+  hca_status:    {can_id: 159, src: [0], start_bit: 32, length: 4}                                    # EPS_HCA_Status
+  hca_cmd_tx:    {can_id: 294, src: [128], start_bit: 16, length: 9, sign_bit: 31}                    # HCA_01_LM_Offset (openpilot の操舵の指令、cNm)
+  hca_req_tx:    {can_id: 294, src: [128], start_bit: 30, length: 1}                                  # HCA_01_Sendestatus
+  brake_driver:  {can_id: 262, src: [0], start_bit: 26, length: 1}                                    # ESP_05 ESP_Fahrer_bremst
+  brake_bar:     {can_id: 262, src: [0], start_bit: 16, length: 10, factor: 0.3, offset: -30}         # ESP_Bremsdruck
+  gas_pct:       {can_id: 289, src: [0], start_bit: 12, length: 8, factor: 0.4}                       # Motor_20 MO_Fahrpedalrohwert_01
+  engine_running: {can_id: 958, src: [0], start_bit: 39, length: 1}                                   # Motor_14 MO_Motor_laeuft
+  ss_engine_stop: {can_id: 958, src: [0], start_bit: 15, length: 1}
+  acc_status_0:  {can_id: 290, src: [0], start_bit: 60, length: 3}                                    # ACC_06 ACC_Status_ACC
+  acc_status_2:  {can_id: 290, src: [2], start_bit: 60, length: 3}
+  acc_status_tx: {can_id: 290, src: [128], start_bit: 60, length: 3}
+  acc_cmd_0:     {can_id: 290, src: [0], start_bit: 24, length: 11, factor: 0.005, offset: -7.22}
+  acc_cmd_2:     {can_id: 290, src: [2], start_bit: 24, length: 11, factor: 0.005, offset: -7.22}
+  acc_cmd_tx:    {can_id: 290, src: [128], start_bit: 24, length: 11, factor: 0.005, offset: -7.22}
+  tsk_status:    {can_id: 288, src: [0], start_bit: 24, length: 3}                                    # TSK_06 TSK_Status
+  gra_main:      {can_id: 299, src: [0], start_bit: 12, length: 1}                                    # GRA_ACC_01 のボタン (P0 で押下を確認)
+  gra_cancel:    {can_id: 299, src: [0], start_bit: 13, length: 1}
+  gra_set:       {can_id: 299, src: [0], start_bit: 16, length: 1}
+  gra_up:        {can_id: 299, src: [0], start_bit: 17, length: 1}
+  gra_down:      {can_id: 299, src: [0], start_bit: 18, length: 1}
+  gra_resume:    {can_id: 299, src: [0], start_bit: 19, length: 1}
+  bem_p_gen:     {can_id: 869, src: [1], start_bit: 16, length: 8, factor: 50.0}                      # BEM_05 BEM_P_Generator (W。実測・推定・要求のどれかは DBC に注記なし)
+  bem_lla:       {can_id: 869, src: [1], start_bit: 24, length: 2}                                    # BEM_n_LLA
+  bem_abschalt:  {can_id: 869, src: [1], start_bit: 26, length: 3}                                    # BEM_01_Abschaltstufen
+  bem_anf_kl:    {can_id: 869, src: [1], start_bit: 29, length: 1}
+  bem_ss_info:   {can_id: 869, src: [1], start_bit: 30, length: 2}                                    # BEM_StartStopp_Info
+  bem_dfm:       {can_id: 869, src: [1], start_bit: 32, length: 5, factor: 3.225, offset: 0.025}      # BEM_DFM (発電機の負荷率と思われる。単位なし。意味は未確認)
+  blinker_l:     {can_id: 987, src: [0], start_bit: 50, length: 1}                                    # Gateway_72 BH_Blinker_li
+  blinker_r:     {can_id: 987, src: [0], start_bit: 51, length: 1}
+  abs_active:    {can_id: 253, src: [0], start_bit: 56, length: 1}
+  esp_active:    {can_id: 253, src: [0], start_bit: 61, length: 1}
+
+# 0.1 s の格子 (pandaStates の間) のフレームの数・ビット数を数える src
+bin_srcs: [0, 1, 2, 128, 129, 130, 192, 193, 194]
+
+# ---------------------------------------------------------------- P2 (スクリーニング)。値はすべて暫定。分布で確かめた結果は P2 の README に書く
+p2:
+  grid_hz: 20.0             # 文脈 (状態・先行車・挙動の比較) だけに使う格子。過渡のピーク・傾きは元の周期で計算する
+  moving_kmh: 10.0
+  speed_bin_kmh: 20.0       # 比べる区間の車速のビン
+  ctrl_per_segment: 30      # 本ごとの乱数の時刻 (比べる区間の候補)
+  ctrl_min_n: 20            # 同じ車両・ビンの比べる時刻がこれ未満なら、車種 × panda の型 × ビンに広げる (physics-reviewer #13)
+  ctrl_excl_s: 10.0         # 事象の ±この時間は比べる時刻にしない
+  seed: 20261211
+  slope_win_s: 0.08         # 過渡の傾き: 元の周期の値に、この長さの窓で直線を当てはめる (10 ms の差分は量子化の雑音を増やす: physics-reviewer #10)
+  safety:                   # 安全の文脈 (候補の前後 context_s の最悪値)。複数の水準を列に残し、感度を見る
+    context_s: 3.0
+    ttc_s: [1.5, 2.0, 3.0]
+    min_ego_mps: 5.0
+    d0_m: 2.0               # 必要減速度 v_rel² / (2 (d − d0)) の余白 (acc_handover と同じ)
+    a_req: 3.0              # m/s²
+    decel: 3.0              # 車速の微分 (0.5 s の移動平均の後)。0x24 の ax は符号が車両で逆のことがあるので使わない (physics-reviewer #11)
+    ay_abs: 3.0             # m/s² (0x24、符号は使わない)
+    steer_rate_abs: 200.0   # deg/s
+  bus:                      # §8.1
+    bitrate: 500000
+    min_util_for_ratio: 0.05  # 普段の使用率がこれ未満のバスは比を出さない (使われていないバスの見かけ: physics-reviewer #6)
+    ratio_thr: 1.3          # 本の中央値に対する 0.1 s の率の比 (予備調査の 1 s の窓と同じ値)
+    util_thr: 0.6           # 使用率 (スタッフィングなしの下限で計算) の絶対値
+    rise_thr: 0.15          # 0.1 s あたりの使用率の増え
+    merge_gap_bins: 1       # 間が 1 窓以下ならまとめる
+    state_window_s: 1.0     # 前後の状態の変化を見る範囲
+  voltage:                  # §8.2
+    base_s: [-2.0, -0.5]    # 基準の区間 (作動の時刻から)
+    dip_s: [0.0, 1.0]       # 最低電圧を探す区間
+    quiet_s: 3.0            # 比べる時刻は、この範囲に作動が無いこと
+    eps_top_q: 0.995        # 車両ごとの |EPS のトルク| の分位 (極限の作動)
+    slope_top_q: 0.995      # 車両ごとの立ち上がりの速さの分位
+    brake_force_n: 3000.0   # HV の制動力 [N] の極限の目安 (暫定)
+    accel_cmd_min: -2.5     # ACC の減速の指令 [m/s²]
+    simul_s: 0.5            # 複数の作動を同時とみなす範囲
+    spike_k: 4.0            # 生のスパイク: 隣どうしの差が本の中の頑健な σ の k 倍以上
+    vw_pgen_jump_w: 500.0   # VW の発電の電力の急増 [W]
+    vw_pgen_jump_s: 0.5
+  driver:                   # §8.3
+    window_s: 4.0
+    min_on_s: 0.1           # 0.1 s 未満の ON/OFF は電気的な揺れの側 (チャタリングの評価) に回し、操作の数に入れない
+    min_off_s: 0.1
+    pedal_presses: 3        # 窓の中の踏み込みの回数
+    gas_on: 0.05            # アクセル (0〜1) の踏んだの閾値
+    alt_switches: 3         # アクセル↔ブレーキの踏み替えの回数
+    acc_cycle_s: 6.0        # ACC の作動の繰り返し: この時間に作動が 2 回以上
+    explain_s: 0.5          # 解除の原因 (ブレーキ・アクセル・CANCEL の要求など) を探す範囲
+    vw_button_presses: 3    # VW の取消・メイン・設定・再開の押下の回数 (window_s の中)
+    vw_updown_presses: 6    # 上げ・下げ (速度の調整。普通の操作が多い)
+    steer_rev_rate: 90.0    # 舵角の速さの符号の反転を数える振幅 [deg/s]
+    steer_revs: 3
+    steer_rev_window_s: 3.0
+  conflict:                 # §8.4
+    steer_cmd_min: 300      # r27 と同じ
+    drv_min: 200
+    min_s: 0.1              # 件数は 0.1 s 以上で数え、0.3 s 以上を列に持つ (短いものも外さない)
+    merge_s: 1.0
+    post_s: 1.0             # 解除・対立の解消の後に切り過ぎを見る範囲
+    limit_err: 340          # |指令 − EPS のトルク| がこれ以上なら「±350 の制限が効いている」(physics-reviewer #1)
+    rate_up: [10, 15]       # 指令の変化の速さの制限 (/フレーム、opendbc master の値)
+    rate_down: 25
+    onset_quiet_s: 1.0      # 時間方向の反転: 立ち上がりの前の静かな区間
+    onset_cmd_quiet: 100    # その区間の |指令| の上限
+    onset_cmd_rise: 250     # 立ち上がりとみなす、0.5 s の中の指令の増え
+    drv_quiet: 50           # 立ち上がりの前の |運転者のトルク| の上限
+    drv_opp: 150            # 逆向きの運転者のトルク
+    react_s: [0.15, 3.0]    # 運転者の反応の遅れの範囲
+    long_cmd_change: 0.8    # ACC の加速度の指令の 1 s の変化 [m/s²]
+    req_gap_s: 0.5          # 操舵の要求の切れ (1→0→1) をまとめる間隔
+    lka_tmp_fault: [25, 9]
+  acc_scenes:               # ACC の制動不足の 24 場面 (out/acc_handover/20261208_r8_full_metrics/candidate_scenes.csv の先頭の列)
+    csv: out/acc_handover/20261208_r8_full_metrics/candidate_scenes.csv
+    evaluated: [5190, 12007, 968, 2112, 5661, 19649, 3697, 13877]   # r8 の README に読みを書いた 8 場面。残りの 16 場面が未評価 (図はあるが記録が不完全 7、図なし 9)
+  eps_scale: {TOYOTA_PRIUS: 66, default: 73}   # openpilot の steeringTorqueEps = EPS のトルクの生の値 × EPS_SCALE / 100 (opendbc master の values.py)。±350 の制限はこの量で比べる
+
+# ---------------------------------------------------------------- P3 (詳しい確認)。場面の選び方 (ユーザーの指定 2026-12-11 を反映)
+p3:
+  dedup_s: 6.0              # 同じ本でこの時間以内の場面は 1 つにまとめ、タグを足す
+  pre_s: 8.0
+  post_s: 8.0
+  driver:                   # §8.3 (重点): TTC ≤ 3 s はすべて。ほかは種類ごとに減速・横加速度の順位の上位
+    ttc_max: 3.0
+    top_per_kind: 2
+    vw_switch_top: 2        # VW のボタンの繰り返し (取消・メイン・設定・再開 / 上げ・下げ)
+    acc_unknown_all: true   # トヨタの ACC の作動の繰り返しのうち、解除の原因が不明のもの
+  conflict:                 # §8.4 (重点)
+    no_blinker_top: 5
+    blinker_top: 2
+    released_ay_top: 2      # 対立の後に要求が切れ、横加速度が大きいもの
+  reversal:
+    steer_top: 4            # 時間方向の操舵の反転 (トヨタ・VW の安全の文脈の上位)
+    long_decel_gas_ttc: 3.0 # ACC の減速の後のアクセルで TTC ≤ 3 s はすべて
+    long_accel_brake_all: true   # ACC の加速の後のブレーキ 9 件はすべて
+  voltage:
+    vw_brake_top: 3
+    toyota_dip_top: 2
+    pgen_top: 1
+    spike_lowest: 2         # 走行中の最低電圧の低いスパイク
+    spike_drop: 1           # 走行中の落ち込み幅の大きいスパイク
+    exclude_panda: [dos]    # dos の pandaStates の電圧は 0.13〜0.32 V で、電池の電圧として読めない (P3 で判明)。電圧の項目から外す
+  lead_check:               # TTC の極端に短い場面の先行車の取り違え・追跡の切り替えの確認
+    window_s: 1.5
+    jump_m: 5.0             # 格子の 1 刻み (20 Hz: 0.05 s) での距離の跳び
+    persist_s: 0.5          # TTC・車間時間はこの時間続いた値 (この長さの窓の最大の最小) で見る。瞬間の値は追跡の跳びで小さく出る
+    jump_excl_s: 0.5        # 距離の跳び (jump_m 超え) の前後のこの時間は除く
+    leadinfo_invalid_m: 400 # LEAD_INFO の距離のこの値以上 (409.55 = 目盛りの上限) は「先行車なし」の印として扱う
+    detail_ttc_max: 1.5     # この TTC 以下 (瞬間か続いた値) の場面は、rlog から全トラックの横の距離を読んで確かめる
+    detail_window_s: 4.0
+  checks:                   # P3 の結果の確認 (physics-reviewer 2026-12-11 の指摘への対応、scripts/electrical/additional_p3_checks.py)
+    jump_m: 5.0             # トラックの枠を物体に分ける: 同じ枠で距離の跳びがこれを越えたら別の物体 (枠は別の物体に使い回される)
+    gap_s: 0.3              # 同じ枠で、間がこれを越えたら別の物体
+    pred_n: 5               # 横の距離と相対速度が同じ値のままこの点数以上続いたら、予測 (外挿) の点とみなす
+    lane_half_m: 1.8
+    persist_s: 0.5
+    pgen_win_s: 0.3         # VW: 落ち込みの時刻の前後この時間の発電の電力の差
+    pgen_step_w: 100        # 2 刻み (50 W 刻み) 以上の変化を、上がる・下がるとする
+    boot_seed: 0
+    boot_n: 2000
+
+# ---------------------------------------------------------------- P3 の最終確認 (ユーザーの指定 2026-12-11、scripts/electrical/additional_p3_final.py)
+p3_final:
+  p3_run: out/electrical/20261211_r51_additional_p3_scenes
+  driver_ids: [S008, S009, S015, S041, S068, S072]   # §8.3 の候補 6
+  timeline_s: [-8.0, 8.0]
+  timeline_step_s: 0.5
+  gas_on: 0.05
+  s041: {id: S041, window_s: [-10.0, 12.0], step_s: 0.25}
+  steer_compare:              # 対立と、対立の無い操舵 (同じ車両・車速・旋回) の比べ
+    min_dur_s: 0.3
+    win_s: 1.0                # 対立の中央の前後この長さの半分ずつ (両方の群で同じ長さ)
+    post_s: 1.0               # 窓の後の、切り過ぎ・戻しを見る長さ
+    ctrl_step_s: 0.5
+    yaw_min: 3.0              # 比べる相手は旋回の窓 (|ヨーレート| の最大 ≥ 3 deg/s)。手動の旋回 (要求なし) と、支援の旋回 (要求中・対立なし) を別々に比べる。初めの版 (運転者も ≥ 200 で操舵) は相手が 448 窓しか無く、322 回のうち 1 回しか比べられなかった
+    spd_tol_kmh: 10
+    yaw_tol_frac: 0.3         # 窓の |ヨーレート| の最大が ±30% の範囲
+    min_ctrl: 10
+  acc16:
+    need_on: 2.0              # 必要減速度 (先行車の減速を入れる) がこれを越えた時刻を「制動が要る」の始まりとする
+    cmd_strong: -2.0          # ACC の指令がこれ以下になった時刻を「強い制動」の始まりとする
+    lag_s: 1.0                # 上の 2 つの時刻の差がこれを越えたら「遅れ」
+    limit_margin: 0.3         # 指令が上限 −3.5 からこの幅の中なら「上限に到達」
+    short_cmd: -1.5           # 運転者の制動の前に、指令の最小がこれより上なら「指令の不足」
+    pre_brake_s: 5.0
+    override_recent_s: 1.5   # 運転者のブレーキの前この時間の中までアクセルを踏んでいたら「上書き」
+  risk_basis:                 # 候補の危険度の根拠 (短い TTC 以外)
+    thw_max_s: 1.0            # 0.5 s 続いた車間時間
+    thw_min_kmh: 40
+    decel_min: 3.5            # 運転者・ACC の制動 (dv/dt) の最大
+    ttc_obj_max: 3.0          # 物体の上で 0.5 s 続いた TTC (跳びの前後を除く)

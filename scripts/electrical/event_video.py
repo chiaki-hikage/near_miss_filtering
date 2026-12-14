@@ -19,6 +19,12 @@ steer_sat_v4: v3 の文字を減らした版 (ポップアップ・大きい札�
 device_stop_v2: 6 枚目の作り直し (4・5 枚目と同じ構成。直線の道路の走行場面と構成図、右に実測のグラフ。ポップアップなし、文字を減らす)
 acc_limit_v6: acc_limit_v5 と同じ関数で、終わりのまとめの見出しを出さず ④ の見出しを残す (設定の end_head: false)
 acc_limit_v5: 5 枚目の 4 回目の作り直し (ポップアップ・途中の静止をやめ、文字を減らした。4・6 枚目と同じ方針)
+input_conflict_v1: S041 (RAV4) の ADAS と運転者の加減速入力の対立。acc_limit_v6 と同じ構成で、右は 4 枚のグラフとアクセルのペダル (模式)・相対操作量のゲージ
+steer_conflict_v1: S069 (RAV4) の ADAS と運転者の操舵入力の対立。軌跡は車速とヨーレートの積分 (車線は描かない)、ステアリングと向きの矢印
+steer_conflict_v3: v2 と同じ関数。走行場面に想定の軌跡 (模式)・車間・舵角速度とヨーレートの札 (設定の main_risk)
+steer_conflict_v2: S069 の作り直し。他の車はレーダーの位置 (位置のつながりで物体にまとめる)、道路は他の車に当てた直線の 2 車線 (想定)、
+                   走行場面の向きの矢印と対立の札、俯瞰 (縦横同じ縮尺) と ④ からの想定のリスクの軌跡 (模式)
+input_conflict_v2: v1 と同じ関数。先行車の欠けを同じレーダーのトラックで埋め (設定の lead_fill)、区画線・路側の柱を密にした
 出力: <event>.mp4、<event>_frames.png (代表のコマ 3 枚)、<event>_values.json (動画に書いた数値)
 新しい解析はしない。信号の読み方は scripts/electrical/transient_margin_detail.py の load と同じ
 """
@@ -2406,11 +2412,1148 @@ def video_device_stop_v2(cfg, ec, out):
     return vals
 
 
+# ---------------------------------------------------------------- S041: ADAS と運転者の加減速入力の対立 (acc_limit_v6 と同じ画面の構成)
+def fill_lead_gap(D, G, m, r, ec, hz):
+    """先行車の欠けを、欠けの前後と同じレーダーのトラック (同じ枠の番号) の値で埋める。前後の端で距離が jump_m 以内につながり、
+    欠けの中の 1 刻みの変化も jump_m 以内のときだけ。埋めた点の印 D["filled"] と、確かめた値の一覧を返す"""
+    from electrical import additional_extract as AX
+    from electrical.additional_lead_lat import tracks
+    from electrical.additional_screen import runs
+    from near_miss.io.rlog import load_schema
+    fc = ec["lead_fill"]; scfg = yaml.safe_load(open(REPO / ec["survey_config"]))
+    lead_cfg = yaml.safe_load(open(REPO / scfg["lead_config"]))["lead"]; root = REPO / yaml.safe_load(open(REPO / scfg["survey_config"]))["sample"]["toyota_root"]
+    s = AX.read(root / r.seg / "rlog.zst", load_schema()); t0 = float(min(s.t[0], s.P[0, 0] if len(s.P) else s.t[0]))
+    T = tracks(s, lead_cfg["radar"][r.key], lead_cfg["track_fields"]); T = T[T.valid > 0]; T["t"] = T.t - t0 - r.t
+    t = D["t"]; lid = np.asarray(G["lead_id"], float)[m]; D["filled"] = np.zeros(t.size, bool); log = []
+    for a, b in runs(~np.isfinite(D["lead_d"])):
+        if a == 0 or b >= t.size or not np.isfinite(D["lead_d"][b]):
+            continue
+        ka, kb = lid[a - 1], lid[b]; rec = dict(gap_s=[float(t[a]), float(t[b - 1])], slot_before=ka, slot_after=kb, used=False)
+        if ka == kb:
+            S_ = T[T.trk == int(ka)].sort_values("t"); tt_ = S_.t.to_numpy()
+            j = np.clip(np.searchsorted(tt_, t[a - 1:b + 1]), 1, len(tt_) - 1); j = np.where(np.abs(tt_[j - 1] - t[a - 1:b + 1]) < np.abs(tt_[j] - t[a - 1:b + 1]), j - 1, j)
+            near = np.abs(tt_[j] - t[a - 1:b + 1]) <= fc["max_dt_s"]
+            dd, vv, la = S_.d.to_numpy()[j], S_.vrel.to_numpy()[j], S_.lat.to_numpy()[j]
+            e0, e1 = abs(dd[0] - D["lead_d"][a - 1]), abs(dd[-1] - D["lead_d"][b]); stp = float(np.max(np.abs(np.diff(dd))))
+            rec.update(edge_diff_m=[float(e0), float(e1)], max_step_m=stp, all_samples=bool(near.all()), lat_range_m=[float(la.min()), float(la.max())])
+            if near.all() and e0 <= ec["jump_m"] and e1 <= ec["jump_m"] and stp <= ec["jump_m"]:
+                D["lead_d"][a:b] = dd[1:-1]; D["lead_v"][a:b] = vv[1:-1]; D["thw"][a:b] = dd[1:-1] / D["spd"][a:b]; D["filled"][a:b] = True; rec["used"] = True
+        log.append(rec)
+    return log
+
+
+def load_input_conflict(ec):
+    """P3 の時系列 (additional_p3_final.Ctx.grid) から、場面の時刻を 0 とした窓の配列を返す。先行車の距離が跳んだ後 (別の物体) と欠けは NaN"""
+    from additional_p3_final import Ctx
+    scfg = yaml.safe_load(open(REPO / ec["survey_config"])); C = Ctx(scfg, None)
+    r = next(C.sc[C.sc.scene_id == ec["scene_id"]].itertuples(index=False)); S, G = C.grid(r)
+    lo, hi = ec["window_s"]; m = (G["g"] >= r.t + lo - 1e-6) & (G["g"] <= r.t + hi + 1e-6)
+    D = {k: np.asarray(G[k], float)[m] for k in ("spd", "lead_d", "lead_v", "thw", "acc_cmd", "ax", "gas", "brake", "ca", "blinker", "a_req_L")}
+    D["t"] = G["g"][m] - r.t; t = D["t"]
+    D["fill_log"] = fill_lead_gap(D, G, m, r, ec, C.hz) if ec.get("lead_fill") else []
+    D.setdefault("filled", np.zeros(t.size, bool))
+    jmp = np.where(np.abs(np.diff(D["lead_d"])) > ec["jump_m"])[0]
+    t_sw = float(t[jmp[0] + 1]) if len(jmp) else np.inf                         # 先行車の検出が別の物体に切り替わった時刻
+    own = t < t_sw
+    D["d"] = np.where(own, D["lead_d"], np.nan); D["thw_o"] = np.where(own, D["thw"], np.nan)
+    D["v"] = D["spd"]; D["vl"] = np.where(own, D["spd"] + D["lead_v"], np.nan)
+    D["x"] = np.cumsum(D["v"]) / C.hz
+    return D, r, t_sw
+
+
+def onsets(t, mask, until):
+    st = np.flatnonzero(mask & ~np.r_[False, mask[:-1]]); return [float(t[i]) for i in st if t[i] <= until]
+
+
+def video_input_conflict_v1(cfg, ec, out):
+    """S041: ACC の減速の要求と、運転者のアクセル操作の繰り返し。左に模式の走行場面、右に実測の 4 枚のグラフとアクセルのペダル (模式) とゲージ"""
+    from matplotlib.patches import Polygon, Circle
+    from electrical.additional_screen import runs
+    D, r, t_sw = load_input_conflict(ec); V = {**cfg["video"], **ec.get("encode", {})}; lo, hi = ec["window_s"]; t = D["t"]; vw = ec["view"]; P = SV.Persp(vw)
+    ST = ec["stages"]; t_st = [s["t"] for s in ST]; SC = [BLUE, ORANGE, RED, NAVY]
+    cmd = np.nan_to_num(D["acc_cmd"]); gas = np.nan_to_num(D["gas"]); act = np.nan_to_num(D["ca"]) > 0.5
+    dec_on = (cmd <= ec["acc_decel_on"]) & act; gas_onm = gas >= ec["gas_on"]
+    t_dec = onsets(t, dec_on, ec["count_until_s"]); t_gas = onsets(t, gas_onm, ec["count_until_s"])
+    nwin = int(round(ec["conflict_win_s"] * (len(t) - 1) / (t[-1] - t[0])))
+    recent_dec = np.array([dec_on[max(0, i - nwin):i + 1].any() for i in range(len(t))])
+    conflict = recent_dec & gas_onm                                              # 減速の要求の直後のアクセル (強調の表示だけ)
+    cf_runs = onsets(t, conflict, hi)
+    i0 = lambda tt: int(np.clip(np.round((tt - t[0]) * (len(t) - 1) / (t[-1] - t[0])), 0, len(t) - 1))   # 再生の時刻に最も近い格子の点
+    thw = D["thw_o"]; imin = int(np.nanargmin(thw)); ok = np.isfinite(D["d"])
+    near = lambda tt: int(np.argmin(np.abs(t - tt)))          # r52 の s041_table.csv の行 (0.25 s ごと) と同じ格子の点
+    i5 = near(-5.0); i4 = near(4.0)
+    blink = np.nan_to_num(D["blinker"]) > 0.5; t_bl = float(t[np.argmax(blink)]) if blink.any() else np.nan
+    lc0, lc1 = ec["lane_change_s"]; lw_ = vw["lane_w_m"]
+    lat = lambda tt: lw_ * (0.5 - 0.5 * np.cos(np.pi * np.clip((tt - lc0) / (lc1 - lc0), 0, 1)))   # 模式の車線変更 (道路を右へずらす = 自車が左へ)
+    k_tw = [i for i in range(len(t)) if 0 < i and ok[i - 1] and not ok[i] and t[i] < t_sw]
+    vals = dict(scene_id=ec["scene_id"], seg=r.seg, t_scene_s=float(r.t), window_s=[lo, hi], stage_start_s=t_st,
+                v0_kmh=float(D["v"][0] * 3.6), lead_kmh_range=[float(np.nanmin(D["vl"]) * 3.6), float(np.nanmax(D["vl"]) * 3.6)],
+                acc_decel_onsets_s=t_dec, n_acc_decel_onsets=len(t_dec), gas_onsets_s=t_gas, n_gas_onsets=len(t_gas),
+                conflict_onsets_s=cf_runs, acc_cmd_min=float(cmd.min()), ax_min=float(np.nanmin(D["ax"])), ax_max=float(np.nanmax(D["ax"])),
+                gas_max=float(gas.max()), brake_any=bool((np.nan_to_num(D["brake"]) > 0.5).any()), a_req_max=float(np.nanmax(D["a_req_L"][t < t_sw])),
+                thw_at_m5_s=float(thw[i5]), t_thw_m5=float(t[i5]), d_at_m5_m=float(D["d"][i5]), thw_at_4_s=float(thw[i4]), d_at_4_m=float(D["d"][i4]),
+                thw_min_s=float(thw[imin]), t_thw_min_s=float(t[imin]), d_at_thw_min_m=float(D["d"][imin]), v_at_thw_min_kmh=float(D["v"][imin] * 3.6),
+                t_lead_switch_s=t_sw, d_after_switch_m=float(D["lead_d"][i0(t_sw)]), t_blinker_on_s=t_bl,
+                lead_missing_s=[[float(t[a]), float(t[b - 1])] for a, b in runs(~ok & (t < t_sw))],
+                lane_change_schematic_s=[lc0, lc1], speed_segments=ec["speed_segments"], lead_fill=D["fill_log"],
+                lead_filled_s=[[float(t[a_]), float(t[b_ - 1])] for a_, b_ in runs(D["filled"])], view=vw)
+    ST[3] = {**ST[3], "title": ST[3]["title"].format(d=vals["d_at_thw_min_m"], thw=vals["thw_min_s"])}
+    SUB = ["",
+           "減速の要求 → アクセルで指令が 0 に → 離すと再び減速",
+           f"車間時間 {vals['thw_at_4_s']:.2f} s からさらに縮まる",
+           f"自車 {vals['v_at_thw_min_kmh']:.0f} km/h。直後に先行車の検出が別の物体に切り替わる"]
+
+    fig = plt.figure(figsize=V["size_in"], dpi=V["dpi"])
+    L = SV.StoryLayout(fig, V["size_in"], THEME, "ADASと運転者の加減速入力の対立 ─ ACCの減速を運転者のアクセル操作が繰り返し打ち消し、車間時間が0.37秒まで低下",
+                       ec.get("foot", "CAN・レーダーの実測から再構成した CG (commaCarSegments、RAV4)。道路・車・足とペダル・車線変更 (向き・時刻) は模式"),
+                       [s_["chip"] for s_ in ST], SC, P.hor, chip_dx=ec["chip_dx"])
+    ax, W2 = L.ax, L.W2
+    zz = np.r_[0.5, np.geomspace(1, vw["z_max_m"], 60)]
+    road = Polygon(np.zeros((4, 2)), fc="#8C939C", zorder=1); ax.add_patch(road)
+    edge_l = [ax.plot([], [], color="white", lw=2.2, zorder=2)[0] for _ in range(2)]
+    gap_poly = Polygon(np.zeros((4, 2)), fc=SKY, alpha=0.35, zorder=2.5, lw=0); ax.add_patch(gap_poly)
+    dash_polys = [Polygon(np.zeros((4, 2)), fc="white", zorder=2, lw=0) for _ in range(2 * int(vw["z_max_m"] / vw["dash_period_m"] + 2))]
+    for pp in dash_polys:
+        ax.add_patch(pp)
+    posts = [ax.plot([], [], color="#5A6270", lw=1.5, zorder=2)[0] for _ in range(2 * int(vw["z_max_m"] / vw["post_period_m"] + 2))]
+    car_art = {"lead": SV.CarArt(ax), "ego": SV.CarArt(ax)}
+    blink_c = Circle((0, 0), 0.0, fc="#FFB000", alpha=0.0, zorder=29); ax.add_patch(blink_c)
+    lead_tx = ax.text(0, 0, "", ha="center", va="bottom", fontsize=13, weight="bold", color=NAVY, zorder=30,
+                      bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.85))
+    gap_tx = ax.text(0, 0, "", ha="left", va="center", fontsize=15, weight="bold", color=NAVY, zorder=30, linespacing=1.25,
+                     bbox=dict(boxstyle="round,pad=0.3", fc="white", ec=STEEL, lw=1, alpha=0.92))
+    ego_tx = ax.text(-W2 + 0.03, 0.235, "", ha="left", va="center", fontsize=15, weight="bold", color=NAVY, zorder=30,
+                     bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="none", alpha=0.9))
+    mode_tx = ax.text(-W2 + 0.03, 0.12, "ACC 作動中", ha="left", va="center", fontsize=17, weight="bold", color="white", zorder=30,
+                      bbox=dict(boxstyle="round,pad=0.35", fc=BLUE, ec="none"))
+    tag_tx = ax.text(W2 - 0.02, 0.03, "", ha="right", va="bottom", fontsize=11, color=NAVY, zorder=30,
+                     bbox=dict(boxstyle="round,pad=0.25", fc="#FFF4E0", ec=ORANGE, lw=0.8))
+    # ---- 右: 4 枚のグラフ (共通の時間軸、再生の時刻のカーソル)
+    gs = fig.add_gridspec(4, 1, left=0.672, right=0.985, top=0.865, bottom=0.315, hspace=0.18)
+    A = [fig.add_subplot(gs[k]) for k in range(4)]
+    for k, a in enumerate(A):
+        a.set_xlim(lo, hi); a.grid(alpha=0.25); a.tick_params(labelsize=8.5)
+        if k < 3:
+            a.tick_params(labelbottom=False)
+    A[3].set_xlabel("抽出の時刻からの時間 [s]", fontsize=9, labelpad=1)
+    pr = Prog(); lab = lambda a, y, s, c: a.text(lo + 0.15, y, s, fontsize=9.2, color=c, weight="bold", va="center", zorder=8,
+                                                 bbox=dict(boxstyle="square,pad=0.08", fc="white", ec="none", alpha=0.8))
+    A[0].set_ylim(85, 140); A[0].set_ylabel("km/h", fontsize=8.5, labelpad=1)
+    pr.line(A[0], t, D["v"] * 3.6, color=NAVY, lw=2.0); pr.line(A[0], t, D["vl"] * 3.6, color="#7D8A9C", lw=2.0)
+    lab(A[0], 131, "━ 自車", NAVY); lab(A[0], 92, "━ 先行車", "#7D8A9C")
+    A[1].set_ylim(-2.7, 1.7); A[1].set_ylabel("m/s²", fontsize=8.5, labelpad=1); A[1].axhline(0, color="#777777", lw=0.8)
+    pr.line(A[1], t, np.where(act, cmd, np.nan), color=BLUE, lw=2.0); pr.line(A[1], t, D["ax"], color="black", lw=1.6)
+    lab(A[1], 1.25, "━ ACC の加速度指令", BLUE); A[1].text(-4.7, 1.25, "━ 実加速度", fontsize=9.2, color="black", va="center", weight="bold", zorder=8)
+    A[1].text(hi - 0.15, -2.25, "■ アクセル操作の区間", fontsize=9.0, color=ORANGE, ha="right", va="center", weight="bold", zorder=8)
+    A[2].set_ylim(-0.05, 1.0); A[2].set_ylabel("0〜1", fontsize=8.5, labelpad=1)
+    pr.line(A[2], t, gas, color=ORANGE, lw=2.0)
+    pr.line(A[2], t, np.nan_to_num(D["brake"]) * 0.8, color=RED, lw=1.4, step=True)
+    lab(A[2], 0.84, "━ アクセル (相対操作量)", ORANGE)
+    A[2].text(hi - 0.15, 0.12, "ブレーキ: 操作なし" if not vals["brake_any"] else "━ ブレーキ", fontsize=8.6, color=RED, ha="right", va="center", zorder=8)
+    A[3].set_ylim(0, 3.3); A[3].set_ylabel("車間時間 s", fontsize=8.5, labelpad=1)
+    a3 = A[3].twinx(); a3.set_ylim(0, 132); a3.tick_params(labelsize=8.5); a3.set_ylabel("車間 m", fontsize=8.5, labelpad=1, color=STEEL)
+    pr.line(a3, t, D["d"], color=STEEL, lw=1.3, ls="--"); pr.line(A[3], t, thw, color=NAVY, lw=2.2)
+    c1, c2 = ec["thw_colors_s"]
+    A[3].axhspan(0, c2, color=RED, alpha=0.08, lw=0, zorder=0); A[3].axhspan(c2, c1, color=ORANGE, alpha=0.07, lw=0, zorder=0)
+    lab(A[3], 3.0, "━ 車間時間  ┅ 車間 (右軸)", NAVY)
+    thw_marks = []
+    for i_, dx_, dy_, ha_ in ((i5, 0.2 if ec.get("thw_m5_dy") else -0.3, ec.get("thw_m5_dy", 0.0), "left" if ec.get("thw_m5_dy") else "right"), (i4, -0.2, 0.25, "right"), (imin, 0.0, 0.55, "center")):   # 数値の札の位置 (線と重ならない向き)
+        mk, = A[3].plot([t[i_]], [thw[i_]], "o", ms=6, mfc="white", mec=RED if thw[i_] < c2 else NAVY, mew=2, zorder=9, visible=False)
+        tx = A[3].text(t[i_] + dx_, thw[i_] + dy_, f"{thw[i_]:.2f} s", fontsize=9.5, weight="bold",
+                       color=RED if thw[i_] < c2 else NAVY, ha=ha_, va="center", visible=False, zorder=9)
+        thw_marks.append((t[i_], mk, tx))
+    sw_lines = [a.axvline(t_sw, color=STEEL, lw=1.2, ls="-.", visible=False, zorder=4) for a in A]
+    sw_tx = A[0].text(t_sw - 0.1, 137, "先行車の検出が\n別の物体に", fontsize=8.2, color=STEEL, ha="right", va="top", visible=False, zorder=8)
+    bl_lines = [a.axvline(t_bl, color="#C98A00", lw=1.2, visible=False, zorder=4) for a in A]
+    bl_tx = A[2].text(t_bl - 0.1, 0.84, "ウインカー", fontsize=8.6, color="#C98A00", ha="right", va="center", weight="bold", visible=False, zorder=8)
+    dec_marks = [A[1].plot([x_], [-2.5], "^", ms=6, color=BLUE, visible=False, zorder=9)[0] for x_ in t_dec]
+    gas_marks = [A[2].plot([x_], [0.95], "v", ms=6, color=ORANGE, visible=False, zorder=9)[0] for x_ in t_gas]
+    curs = [a.axvline(lo, color=NAVY, lw=1, ls=":", zorder=6) for a in A]
+    fills = [None]
+    # ---- 右下: ACC とアクセルの状態 (回数)、足とアクセルペダル (模式)、相対操作量のゲージ
+    ap = fig.add_axes([0.625, 0.03, 0.365, 0.215]); ap.set_xlim(0, 1); ap.set_ylim(0, 1); ap.axis("off")
+    frame = FancyBboxPatch((-0.015, 0.03), 0.43, 0.94, boxstyle="round,pad=0,rounding_size=0.04", fc="none", ec=RED, lw=2.5, visible=False); ap.add_patch(frame)
+    box_acc = FancyBboxPatch((0.0, 0.53), 0.40, 0.40, boxstyle="round,pad=0,rounding_size=0.04", fc=BLUE, ec="none"); ap.add_patch(box_acc)
+    tx_acc = ap.text(0.20, 0.73, "", ha="center", va="center", fontsize=10.5, weight="bold", color="white", linespacing=1.3)
+    box_gas = FancyBboxPatch((0.0, 0.07), 0.40, 0.40, boxstyle="round,pad=0,rounding_size=0.04", fc="#E9ECF1", ec="none"); ap.add_patch(box_gas)
+    tx_gas = ap.text(0.20, 0.27, "", ha="center", va="center", fontsize=10.5, weight="bold", color=MUTED, linespacing=1.3)
+    cf_tx = ap.text(0.20, 0.50, "入力の対立", ha="center", va="center", fontsize=10.5, weight="bold", color="white", zorder=10, visible=False,
+                    bbox=dict(boxstyle="round,pad=0.18", fc=RED, ec="none"))
+    ap.text(0.43, 0.97, "足とアクセル (模式)", fontsize=10.0, weight="bold", color=NAVY, va="top")
+    ped = [None]
+    apd = fig.add_axes([0.625 + 0.365 * 0.42, 0.025, 0.365 * 0.33, 0.215 * 0.86]); apd.set_xlim(-0.1, 1.3); apd.set_ylim(0, 1.05); apd.set_aspect("equal", adjustable="box"); apd.axis("off")
+    apd.plot([-0.1, 1.3], [0.06, 0.06], color=STEEL, lw=2)
+    ap.text(0.80, 0.97, "アクセル", fontsize=9.5, color=NAVY, va="top", weight="bold")
+    ap.text(0.80, 0.84, "相対操作量 0〜1", fontsize=8.5, color=MUTED, va="top")
+    ap.add_patch(Rectangle((0.81, 0.08), 0.07, 0.62, fc="#E9ECF1", ec=STEEL, lw=0.8))
+    bar = Rectangle((0.81, 0.08), 0.07, 0.0, fc=ORANGE); ap.add_patch(bar)
+    bar_tx = ap.text(0.90, 0.12, "", fontsize=12, weight="bold", color=ORANGE, va="bottom")
+
+    def stage_of(tt):
+        return max(k for k in range(len(ST)) if tt >= t_st[k] - 1e-9)
+
+    def draw(tt, end=False):
+        i = i0(tt); k = stage_of(tt); off = lat(tt)
+        edges = [-1.5 * lw_ + off, -0.5 * lw_ + off, 0.5 * lw_ + off, 1.5 * lw_ + off]
+        xl, yl = P(edges[0] - 0.8, zz); xr, yr = P(edges[-1] + 0.8, zz); road.set_xy(np.c_[np.r_[xl, xr[::-1]], np.r_[yl, yr[::-1]]])
+        for h_, e in zip(edge_l, (edges[0], edges[-1])):
+            h_.set_data(*P(e, zz))
+        x0 = D["x"][i]; per = vw["dash_period_m"]; ph = -(x0 % per); n = 0
+        for j in range(int(vw["z_max_m"] / per) + 2):
+            za = P.z0 - 10 + ph + j * per; zb = za + vw["dash_len_m"]
+            for e in (edges[1], edges[2]):
+                if n < len(dash_polys):
+                    if zb > 0.5:
+                        za_ = max(za, 0.5); dash_polys[n].set_xy(np.array([P(e - .08, za_), P(e + .08, za_), P(e + .08, zb), P(e - .08, zb)])); dash_polys[n].set_visible(True)
+                    else:
+                        dash_polys[n].set_visible(False)
+                    n += 1
+        pp = vw["post_period_m"]; ph2 = -(x0 % pp); m_ = 0
+        for j in range(int(vw["z_max_m"] / pp) + 2):
+            z = P.z0 - 5 + ph2 + j * pp
+            for e in (edges[0] - 1.6, edges[-1] + 1.6):
+                if m_ < len(posts):
+                    if z > 1:
+                        (xa, ya), (xb, yb) = P(e, z, 0), P(e, z, 1.1); posts[m_].set_data([xa, xb], [ya, yb])
+                    else:
+                        posts[m_].set_data([], [])
+                    m_ += 1
+        # 先行車: 同じ物体の距離があるときだけ実測の位置。切り替わりの後は、元の先行車を最後の相対速度で動かした模式 (薄く、数値なし)
+        d = D["d"][i]; after = t[i] >= t_sw; has = np.isfinite(d) and not after
+        if after:
+            ia = i0(t_sw) - 1; d = D["d"][ia] + D["lead_v"][ia] * (tt - t[ia])
+        zl = P.z0 + vw["car_len_m"] + (d if np.isfinite(d) else 0)
+        vis_l = has or after
+        car_art["lead"].update(SV.car_polys(P, zl, off, vw, "#8E9AAB", False), 10, vis_l, 0.4 if after else 1.0)
+        car_art["ego"].update(SV.car_polys(P, P.z0, 0.0, vw, BLUE, False), 20, True, 1.0)
+        on_bl = blink[i] and (tt * ec["blink_hz"]) % 1.0 < 0.5
+        bx, by = P(-vw["car_w_m"] / 2 + 0.25, P.z0 - 0.05, 0.71); blink_c.center = (bx, by); blink_c.set_radius(P.f * 0.16 / P.ze(P.z0)); blink_c.set_alpha(0.95 if on_bl else 0.0)
+        th_ = thw[i]; show_gap = has and not after
+        gap_poly.set_visible(show_gap); gap_tx.set_visible(show_gap); lead_tx.set_visible(show_gap)
+        if show_gap:
+            za, zb = P.z0 + vw["car_len_m"], zl
+            gap_poly.set_xy(np.array([P(off - 1.2, za), P(off + 1.2, za), P(off + 1.2, zb), P(off - 1.2, zb)]))
+            col = RED if th_ < c2 else (ORANGE if th_ < c1 else SKY); gap_poly.set_facecolor(col); gap_poly.set_alpha(0.35 if th_ >= c2 else 0.5)
+            f0, f1 = ec["gap_font"]; gap_tx.set_fontsize(float(np.interp(th_, [0.4, 2.0], [f1, f0])))
+            gap_tx.set_color(RED if th_ < c2 else NAVY); gap_tx.get_bbox_patch().set_edgecolor(col); gap_tx.get_bbox_patch().set_linewidth(1 if th_ >= c1 else 2.5)
+            gx, gy = P(off + 1.9, za + 0.5 * (zb - za)); gap_tx.set_position((gx + 0.02, gy))
+            gap_tx.set_text(f"車間 {d:.0f} m\n車間時間 {th_:.2f} s")
+            lx, ly = P(off, zl + vw["car_len_m"] * 0.5, 1.6); lead_tx.set_position((lx, ly + 0.012)); lead_tx.set_text(f"先行車 {D['vl'][i] * 3.6:.0f} km/h")
+        ego_tx.set_text(f"自車 {D['v'][i] * 3.6:.0f} km/h")
+        tags = []
+        if not has and not after:
+            tags.append("先行車の検出なし")
+        if D["filled"][i] and not after:
+            tags.append(ec["lead_fill"]["tag"])
+        if after:
+            tags.append("先行車の検出が別の物体に切り替わり")
+        tag_tx.set_text("\n".join(tags)); tag_tx.set_visible(bool(tags))
+        L.popup()
+        L.stage(k, f"{'①②③④'[k]} {ST[k]['title']}", SUB[k], end)
+        L.clock.set_text(f"t = {tt:+.2f} s")
+        # グラフ
+        pr.update(tt)
+        for c_ in curs:
+            c_.set_xdata([tt, tt])
+        if fills[0] is not None:
+            for f_ in fills[0]:
+                f_.remove()
+        w = (t <= tt + 1e-9) & gas_onm
+        fills[0] = [a.fill_between(t, 0, 1, where=w, color=ORANGE, alpha=0.16, lw=0, transform=a.get_xaxis_transform(), zorder=0.5) for a in A[1:3]]
+        for x_, mk in zip(t_dec, dec_marks):
+            mk.set_visible(tt >= x_)
+        for x_, mk in zip(t_gas, gas_marks):
+            mk.set_visible(tt >= x_)
+        for x_, mk, tx in thw_marks:
+            mk.set_visible(tt >= x_); tx.set_visible(tt >= x_)
+        for h_ in sw_lines:
+            h_.set_visible(t[i] >= t_sw)
+        sw_tx.set_visible(t[i] >= t_sw)
+        for h_ in bl_lines:
+            h_.set_visible(tt >= t_bl)
+        bl_tx.set_visible(tt >= t_bl)
+        # 状態の箱
+        nd = sum(x_ <= tt + 1e-9 for x_ in t_dec); ng = sum(x_ <= tt + 1e-9 for x_ in t_gas)
+        if dec_on[i]:
+            box_acc.set_facecolor(BLUE); tx_acc.set_color("white"); tx_acc.set_text(f"ACC減速要求  {cmd[i]:.1f} m/s²\n立ち上がり {nd} / {len(t_dec)} 回")
+        elif gas_onm[i] and act[i]:
+            box_acc.set_facecolor(PALE); tx_acc.set_color(BLUE); tx_acc.set_text(f"ACC 指令 0 (上書き)\n立ち上がり {nd} / {len(t_dec)} 回")
+        else:
+            box_acc.set_facecolor("#E9ECF1"); tx_acc.set_color(BLUE); tx_acc.set_text(f"ACC 作動中\n立ち上がり {nd} / {len(t_dec)} 回")
+        if gas_onm[i]:
+            box_gas.set_facecolor(ORANGE); tx_gas.set_color("white"); tx_gas.set_text(f"運転者アクセル操作\n踏み始め {ng} / {len(t_gas)} 回")
+        else:
+            box_gas.set_facecolor("#E9ECF1"); tx_gas.set_color(MUTED); tx_gas.set_text(f"アクセル操作なし\n踏み始め {ng} / {len(t_gas)} 回")
+        cf = bool(conflict[i]); frame.set_visible(cf); cf_tx.set_visible(cf)
+        if ped[0]:
+            for a_ in ped[0]:
+                a_.remove()
+        gmax = max(vals["gas_max"], 1e-6)
+        ped[0] = foot_pedal(apd, min(gas[i] / gmax, 1.0), gas_onm[i], True)
+        bar.set_height(0.62 * min(gas[i], 1.0)); bar.set_facecolor(ORANGE if gas_onm[i] else "#B8C2CF")
+        bar_tx.set_text(f"{gas[i]:.2f}" if gas_onm[i] else ""); bar_tx.set_y(min(0.10 + 0.62 * gas[i], 0.62))
+        if end:
+            L.end_card("運転者と ADAS の入力の競合による余裕の低下の候補",
+                       f"ACC の減速の要求 {len(t_dec)} 回を、アクセル {len(t_gas)} 回で打ち消し、車間時間 {vals['thw_at_m5_s']:.2f} → {vals['thw_at_4_s']:.2f} s\n"
+                       f"加速とウインカーの後、{vals['v_at_thw_min_kmh']:.0f} km/h・{vals['d_at_thw_min_m']:.0f} m・{vals['thw_min_s']:.2f} s で最接近\n"
+                       f"必要減速度は最大 {vals['a_req_max']:.1f} m/s² で、ACC の制動能力の限界ではない", head_fs=19)
+
+    frames = SV.frame_schedule(V["fps"], lo, hi, ec["speed_segments"], {}, 0.0, ec["hold_start_s"], ec["hold_end_s"])
+    snaps = SV.encode_frames(fig, frames, draw, L.speed, V, out / f"{ec['out_name']}.mp4", [-9.0, -6.6, -5.5, 0.4, 4.6, 6.25, 7.2])
+    plt.close(fig)
+    for k_, im in snaps.items():
+        plt.imsave(out / SV.snap_name(k_), im)
+    vals.update(n_frames=len(frames), duration_s=round(len(frames) / V["fps"], 2), stage_titles=[s_["title"] for s_ in ST], stage_subtitles=SUB)
+    json.dump(vals, open(out / f"{ec['out_name']}_values.json", "w"), ensure_ascii=False, indent=1)
+    return vals
+
+
+# ---------------------------------------------------------------- S069: ADAS と運転者の操舵入力の対立 (S041 の動画と同じ画面の構成)
+def load_steer_conflict(ec):
+    """P1 の Seg (additional_p3_final.Ctx) の元の周期の信号を、場面の時刻を 0 とした ec["grid_hz"] の格子に保持する"""
+    from additional_p3_final import Ctx
+    from electrical.additional_screen import hold
+    scfg = yaml.safe_load(open(REPO / ec["survey_config"])); C = Ctx(scfg, None)
+    r = next(C.sc[C.sc.scene_id == ec["scene_id"]].itertuples(index=False)); S, G = C.grid(r)
+    lo, hi = ec["window_s"]; t = np.arange(lo, hi + 1e-9, 1.0 / ec["grid_hz"]); g = t + r.t
+    h = lambda n, age=0.25: hold(*S.sig(n), g, age)
+    D = dict(t=t, v=h("speed_kmh") / 3.6, cmd=h("steer_cmd_tx"), req=h("steer_req_tx"), lka=h("lka_state", 0.3), drv=h("drv_torque"),
+             eps=h("eps_torque"), ang=h("angle_37"), rate=h("rate_37"), yaw=h("yaw"), ay=h("ay"), gas=h("gas_hyb"), bl_raw=h("blinker", 1.2))
+    if not np.isfinite(D["gas"]).any():
+        D["gas"] = h("gas_ice")
+    return D, r, scfg
+
+
+def rot_arrow(ax, r, sign, color, lw, a0=62, a1=118):
+    """ステアリングのまわりの回転の矢印 (向きだけ。長さは一定)。sign > 0 は反時計回り (左)"""
+    th = np.deg2rad(np.linspace(a0, a1, 30) if sign > 0 else np.linspace(a1, a0, 30))
+    x, y = r * np.cos(th), r * np.sin(th)
+    ln, = ax.plot(x[:-3], y[:-3], color=color, lw=lw, solid_capstyle="round", zorder=8)
+    hd = ax.annotate("", xy=(x[-1], y[-1]), xytext=(x[-4], y[-4]), arrowprops=dict(arrowstyle="-|>", color=color, lw=lw, mutation_scale=10 + 2.2 * lw), zorder=8)
+    return [ln, hd]
+
+
+def video_steer_conflict_v1(cfg, ec, out):
+    """S069: 運転者の操舵と、逆向きの ADAS の操舵指令。左に車速とヨーレートから再構成した軌跡の走行場面 (車線は描かない)、
+    右に実測の 4 枚のグラフ、右下に状態の箱とステアリング (実測の舵角で回し、指令・トルクの向きを矢印で示す)"""
+    from matplotlib.patches import Polygon
+    from electrical.additional_screen import runs
+    D, r, scfg = load_steer_conflict(ec); V = {**cfg["video"], **ec.get("encode", {})}; lo, hi = ec["window_s"]; t = D["t"]; vw = ec["view"]; P = SV.Persp(vw)
+    hz = ec["grid_hz"]; dt = 1.0 / hz; cc = scfg["p2"]["conflict"]
+    ST = ec["stages"]; t_st = [s["t"] for s in ST]; SC = [BLUE, ORANGE, RED, GREEN]
+    cmd, drv, req = (np.nan_to_num(D[k]) for k in ("cmd", "drv", "req"))
+    epsN = np.nan_to_num(D["eps"]) * scfg["p2"]["eps_scale"].get(ec["eps_scale_key"], scfg["p2"]["eps_scale"]["default"]) / 100.0
+    conf = (req > 0.5) & (np.abs(cmd) >= cc["steer_cmd_min"]) & (np.abs(drv) >= cc["drv_min"]) & (np.sign(cmd) != np.sign(drv))   # P2 の「同時の対立」
+    cr = [(float(t[a]), float(t[b - 1])) for a, b in runs(conf)]
+    # 軌跡: 車速とヨーレートの積分 (左 +)。路面の向きは窓の軌跡に当てた直線 (道路の形は記録に無い)
+    yr = np.deg2rad(np.nan_to_num(D["yaw"])); psi = np.cumsum(yr) * dt; v = np.nan_to_num(D["v"])
+    xw = np.cumsum(v * np.cos(psi)) * dt; yw = np.cumsum(v * np.sin(psi)) * dt
+    sl, b0 = np.polyfit(xw, yw, 1); pr_ = np.arctan(sl)
+    fr = np.array([np.cos(pr_), np.sin(pr_)]); lf = np.array([-np.sin(pr_), np.cos(pr_)])
+    s_road = (np.c_[xw, yw - b0] @ fr); lat = (np.c_[xw, yw - b0] @ lf); dpsi = psi - pr_
+    al = dt / (ec["cam_lat_tau_s"] + dt); lat_c = np.zeros_like(lat); lat_c[0] = lat[0]
+    for k in range(1, len(lat)):
+        lat_c[k] = lat_c[k - 1] + al * (lat[k] - lat_c[k - 1])
+    road_pt = lambda s_, o: (b0 * lf * 0 + np.c_[s_ * fr[0] - o * fr[1], s_ * fr[1] + o * fr[0]] + np.array([0.0, b0]))   # 路面の座標 (前 s、左 o) → 世界
+    i0 = lambda tt: int(np.clip(np.round((tt - lo) * hz), 0, len(t) - 1))
+    near = lambda tt: int(np.argmin(np.abs(t - tt)))
+    rate = np.nan_to_num(D["rate"]); yaw = np.nan_to_num(D["yaw"]); ang = np.nan_to_num(D["ang"]); ay = np.nan_to_num(D["ay"])
+    w_ev = (t >= t_st[1]) & (t < t_st[3])
+    ir_max, iy_max, iy_min = int(np.argmax(np.abs(rate))), int(np.argmax(yaw)), int(np.argmin(yaw))
+    bl = D["bl_raw"]; bl_none = bool(np.isfinite(bl).any() and np.all(bl[np.isfinite(bl)] == 3))   # TURN_SIGNALS: 3 = なし (DBC の値の表)
+    vc = [float(np.mean(v[(t >= a) & (t <= b)]) * 3.6) for a, b in cr]
+    okc = (np.abs(t) <= 4)
+    vals = dict(scene_id=ec["scene_id"], seg=r.seg, t_scene_s=float(r.t), window_s=[lo, hi], stage_start_s=t_st, grid_hz=hz,
+                conflict_def=dict(steer_cmd_min=cc["steer_cmd_min"], drv_min=cc["drv_min"], req="on", sign="opposite"),
+                conflicts_s=cr, n_conflicts=len(cr), conflict_total_s=float(conf.sum() * dt), v_kmh_in_conflicts=vc,
+                v_kmh_start=float(v[0] * 3.6), v_kmh_end=float(v[-1] * 3.6),
+                rate_absmax_deg_s=float(rate[ir_max]), t_rate_absmax_s=float(t[ir_max]), rate_min_deg_s=float(rate.min()), t_rate_min_s=float(t[np.argmin(rate)]),
+                yaw_max_deg_s=float(yaw[iy_max]), t_yaw_max_s=float(t[iy_max]), yaw_min_deg_s=float(yaw[iy_min]), t_yaw_min_s=float(t[iy_min]),
+                angle_max_deg=float(ang.max()), angle_min_deg=float(ang.min()), ay_max=float(ay.max()), ay_min=float(ay.min()),
+                cmd_range_raw=[float(cmd.min()), float(cmd.max())], drv_range_raw=[float(drv.min()), float(drv.max())], eps_scaled_range=[float(epsN.min()), float(epsN.max())],
+                blinker_none_whole_window=bl_none, blinker_samples=int(np.isfinite(bl).sum()),
+                consistency=dict(corr_angle_yaw=float(np.corrcoef(ang[okc], yaw[okc])[0, 1]), corr_ay_v_yaw=float(np.corrcoef(ay[okc], (v * np.deg2rad(yaw))[okc])[0, 1]),
+                                 slope_ay_on_v_yaw=float(np.polyfit((v * np.deg2rad(yaw))[okc], ay[okc], 1)[0])),
+                path=dict(road_heading_deg=float(np.rad2deg(pr_)), lat_range_m=[float(lat.min()), float(lat.max())],
+                          lat_at_s={f"{x_:+.1f}": float(lat[near(x_)]) for x_ in (lo, -2.5, -1.0, 0.0, 1.0, 2.6, hi)},
+                          dpsi_range_deg=[float(np.rad2deg(dpsi.min())), float(np.rad2deg(dpsi.max()))], max_step_m=float(np.max(np.hypot(np.diff(xw), np.diff(yw))))),
+                speed_segments=ec["speed_segments"])
+    SUB = ["",
+           f"ウインカーなし。舵角速度 最大 {vals['rate_absmax_deg_s']:.0f} deg/s、約 {vc[0]:.0f} km/h",
+           f"ヨーレート {vals['yaw_max_deg_s']:+.1f} → {vals['yaw_min_deg_s']:+.1f} deg/s と正負に変化",
+           ""]
+
+    fig = plt.figure(figsize=V["size_in"], dpi=V["dpi"])
+    L = SV.StoryLayout(fig, V["size_in"], THEME, ec["title"], ec["foot"], [s_["chip"] for s_ in ST], SC, P.hor, chip_dx=0.26, title_fs=ec.get("title_fs", 12.5))
+    ax, W2 = L.ax, L.W2
+    asph = Polygon(np.zeros((3, 2)), fc="#8C939C", zorder=1, lw=0); ax.add_patch(asph)
+    edges = [ax.plot([], [], color="white", lw=2.4, zorder=2)[0] for _ in range(2)]
+    rng = np.random.default_rng(0); n_p = int(vw["view_ahead_m"] / ec["patch_period_m"]) + 6
+    poff = rng.uniform(-ec["road_half_m"] + 0.8, ec["road_half_m"] - 0.8, (n_p * 3,))
+    patches = [Polygon(np.zeros((3, 2)), fc="#848B95", zorder=1.5, lw=0) for _ in range(n_p * 3)]
+    for pp in patches:
+        ax.add_patch(pp)
+    posts = [ax.plot([], [], color="#5A6270", lw=1.5, zorder=2)[0] for _ in range(2 * (int(vw["view_ahead_m"] / vw["post_period_m"]) + 3))]
+    trail, = ax.plot([], [], color=NAVY, lw=2.6, alpha=0.75, zorder=3, solid_capstyle="round")
+    ahead, = ax.plot([], [], color=NAVY, lw=2.0, alpha=0.45, ls=(0, (5, 4)), zorder=3)
+    ego = SV.CarArt(ax)
+    ego_tx = ax.text(-W2 + 0.03, 0.235, "", ha="left", va="center", fontsize=15, weight="bold", color=NAVY, zorder=30,
+                     bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="none", alpha=0.9))
+    mode_tx = ax.text(-W2 + 0.03, 0.12, "", ha="left", va="center", fontsize=17, weight="bold", color="white", zorder=30, bbox=dict(boxstyle="round,pad=0.35", fc=BLUE, ec="none"))
+    tag_tx = ax.text(W2 - 0.02, 0.03, "ウインカー操作なし" if bl_none else "", ha="right", va="bottom", fontsize=12, weight="bold", color=NAVY, zorder=30,
+                     bbox=dict(boxstyle="round,pad=0.3", fc="white", ec=STEEL, lw=0.8))
+    trail_tx = ax.text(0, 0, "軌跡 (車速とヨーレートから)", fontsize=10.5, color=NAVY, weight="bold", ha="right", va="center", zorder=30, visible=False)
+    # ---- 右: 4 枚のグラフ
+    gs = fig.add_gridspec(4, 1, left=0.668, right=0.952, top=0.865, bottom=0.315, hspace=0.18)
+    A = [fig.add_subplot(gs[k]) for k in range(4)]
+    for k, a in enumerate(A):
+        a.set_xlim(lo, hi); a.grid(alpha=0.25); a.tick_params(labelsize=8.5)
+        if k < 3:
+            a.tick_params(labelbottom=False)
+    A[3].set_xlabel("抽出の時刻からの時間 [s]", fontsize=9, labelpad=1)
+    tw = [None] + [a.twinx() for a in A[1:]]
+    for a in tw[1:]:
+        a.tick_params(labelsize=8.5)
+    pr = Prog()
+    lab = lambda a, x, y, s, c: a.text(x, y, s, fontsize=9.0, color=c, weight="bold", va="center", zorder=8, transform=a.transAxes,
+                                       bbox=dict(boxstyle="square,pad=0.08", fc="white", ec="none", alpha=0.8))
+    A[0].set_ylim(40, 75); A[0].set_ylabel("km/h", fontsize=8.5, labelpad=1); pr.line(A[0], t, v * 3.6, color=NAVY, lw=2.0); lab(A[0], 0.02, 0.85, "━ 車速", NAVY)
+    A[1].set_ylim(-1500, 1500); A[1].set_ylabel("生の値", fontsize=8.5, labelpad=1); A[1].axhline(0, color="#777777", lw=0.8)
+    tw[1].set_ylim(-4000, 4000)
+    pr.line(tw[1], t, epsN, color="#9AA3AE", lw=1.3); pr.line(A[1], t, cmd * (req > 0.5), color=BLUE, lw=2.0); pr.line(A[1], t, drv, color=ORANGE, lw=2.0)
+    A[1].set_zorder(tw[1].get_zorder() + 1); A[1].patch.set_visible(False)
+    lab(A[1], 0.02, 0.9, "━ ADAS 指令", BLUE); lab(A[1], 0.26, 0.9, "━ 運転者トルク", ORANGE); lab(A[1], 0.56, 0.9, "━ EPS (右軸)", "#7D8A9C")
+    lab(A[1], 0.02, 0.10, "単位未確認", MUTED)
+    A[2].set_ylim(-50, 50); A[2].set_ylabel("舵角 deg", fontsize=8.5, labelpad=1); A[2].axhline(0, color="#777777", lw=0.8)
+    tw[2].set_ylim(-150, 150); tw[2].set_ylabel("deg/s", fontsize=8.5, labelpad=1)
+    pr.line(tw[2], t, rate, color="#8E6BB8", lw=1.4); pr.line(A[2], t, ang, color=NAVY, lw=2.0)
+    A[2].set_zorder(tw[2].get_zorder() + 1); A[2].patch.set_visible(False)
+    lab(A[2], 0.50, 0.9, "━ 舵角", NAVY); lab(A[2], 0.66, 0.9, "━ 舵角速度 (右)", "#8E6BB8")
+    A[3].set_ylim(-13, 13); A[3].set_ylabel("deg/s", fontsize=8.5, labelpad=1); A[3].axhline(0, color="#777777", lw=0.8)
+    tw[3].set_ylim(-4.5, 4.5); tw[3].set_ylabel("m/s²", fontsize=8.5, labelpad=1)
+    pr.line(tw[3], t, ay, color="#9AA3AE", lw=1.3); pr.line(A[3], t, yaw, color="black", lw=1.9)
+    A[3].set_zorder(tw[3].get_zorder() + 1); A[3].patch.set_visible(False)
+    lab(A[3], 0.48, 0.9, "━ ヨーレート", "black"); lab(A[3], 0.72, 0.9, "━ 横加速度 (右)", "#7D8A9C")
+    peaks = []
+    for a, x_, y_, txt, ha_ in ((tw[2], t[ir_max], rate[ir_max], f"{rate[ir_max]:.0f} deg/s", "right"),
+                                (A[3], t[iy_max], yaw[iy_max], f"{yaw[iy_max]:+.1f} deg/s", "right"), (A[3], t[iy_min], yaw[iy_min], f"{yaw[iy_min]:+.1f} deg/s", "left")):
+        mk, = a.plot([x_], [y_], "o", ms=6, mfc="white", mec=RED, mew=2, zorder=9, visible=False)
+        tx = a.text(x_ + (0.15 if ha_ == "left" else -0.2), y_ * (0.93 if ha_ == "left" else 0.62), txt, fontsize=9.5, weight="bold", color=RED, ha=ha_, va="center", visible=False, zorder=9)
+        peaks.append((x_, mk, tx))
+    cf_lab = [A[0].text((a_ + b_) / 2, 44, "対立", fontsize=8.5, color=RED, weight="bold", ha="center", va="center", visible=False, zorder=9) for a_, b_ in cr]
+    curs = [a.axvline(lo, color=NAVY, lw=1, ls=":", zorder=6) for a in A]
+    fills = [None]
+    # ---- 右下: 状態の箱、ステアリング (実測の舵角)、矢印 (向きだけ)
+    ap = fig.add_axes([0.625, 0.03, 0.365, 0.215]); ap.set_xlim(0, 1); ap.set_ylim(0, 1); ap.axis("off")
+    frame = FancyBboxPatch((-0.015, 0.03), 0.39, 0.94, boxstyle="round,pad=0,rounding_size=0.04", fc="none", ec=RED, lw=2.5, visible=False); ap.add_patch(frame)
+    box_a = FancyBboxPatch((0.0, 0.53), 0.36, 0.40, boxstyle="round,pad=0,rounding_size=0.04", fc=BLUE, ec="none"); ap.add_patch(box_a)
+    tx_a = ap.text(0.18, 0.73, "", ha="center", va="center", fontsize=11, weight="bold", color="white", linespacing=1.3)
+    box_d = FancyBboxPatch((0.0, 0.07), 0.36, 0.40, boxstyle="round,pad=0,rounding_size=0.04", fc="#E9ECF1", ec="none"); ap.add_patch(box_d)
+    tx_d = ap.text(0.18, 0.27, "", ha="center", va="center", fontsize=11, weight="bold", color=MUTED, linespacing=1.3)
+    cf_tx = ap.text(0.57, 0.985, "操舵入力が対立", ha="center", va="top", fontsize=11, weight="bold", color="white", zorder=10, visible=False,
+                    bbox=dict(boxstyle="round,pad=0.2", fc=RED, ec="none"))
+    st_tx = ap.text(0.57, 0.985, "ステアリング (模式)", ha="center", va="top", fontsize=9.5, weight="bold", color=NAVY)
+    aw = fig.add_axes([0.625 + 0.365 * 0.385, 0.028, 0.365 * 0.38, 0.215 * 0.86]); aw.set_xlim(-1.9, 1.9); aw.set_ylim(-1.15, 2.05); aw.set_aspect("equal", adjustable="box"); aw.axis("off")
+    wh = [None]; arr = [None]
+    ang_tx = ap.text(0.78, 0.80, "", fontsize=11, weight="bold", color=NAVY, va="center")
+    rate_tx = ap.text(0.78, 0.55, "", fontsize=11, weight="bold", color="#8E6BB8", va="center")
+    ap.text(0.78, 0.30, "━ ADAS の向き", fontsize=9, weight="bold", color=BLUE, va="center")
+    ap.text(0.78, 0.14, "━ 運転者の向き", fontsize=9, weight="bold", color=ORANGE, va="center")
+
+    def stage_of(tt):
+        return max(k for k in range(len(ST)) if tt >= t_st[k] - 1e-9)
+
+    def draw(tt, end=False):
+        i = i0(tt); k = stage_of(tt)
+        se = s_road[i]; cam_c = road_pt(np.array([se]), np.array([lat_c[i]]))[0]
+        cam = SV.cam_frame(cam_c[0], cam_c[1], pr_, P.z0)
+        ss = np.r_[np.arange(-10, 60, 1.0), np.arange(60, vw["view_ahead_m"], 5.0)] + se
+        hw = ec["road_half_m"]
+        L_, R_ = road_pt(ss, hw + 0 * ss), road_pt(ss, -hw + 0 * ss)
+        xy = SV.ground_poly(P, cam, L_[:, 0], L_[:, 1], R_[:, 0], R_[:, 1]); asph.set_xy(xy) if xy is not None else None
+        for ln, E in zip(edges, (L_, R_)):
+            ln.set_data(*SV.ground_line(P, cam, E[:, 0], E[:, 1]))
+        per = ec["patch_period_m"]; k0 = int(np.floor((se - 10) / per))
+        for j, pg in enumerate(patches):
+            row = k0 + j // 3; s0_ = row * per; o_ = poff[(row * 3 + j % 3) % len(poff)]
+            q = road_pt(np.array([s0_, s0_, s0_ + 1.6, s0_ + 1.6]), np.array([o_ - 0.35, o_ + 0.35, o_ + 0.35, o_ - 0.35]))
+            Xq, zq = SV.to_cam(q, cam)
+            if (zq > 0.8).all() and s0_ < se + vw["view_ahead_m"]:
+                pg.set_xy(np.column_stack(P(Xq, zq))); pg.set_visible(True)
+            else:
+                pg.set_visible(False)
+        pp = vw["post_period_m"]; k1 = int(np.floor((se - 10) / pp)); m_ = 0
+        for j in range(len(posts) // 2):
+            s_ = (k1 + j) * pp
+            for o in (hw + 1.8, -hw - 1.8):
+                Xp, zp = SV.to_cam(road_pt(np.array([s_]), np.array([o])), cam)
+                if zp[0] > 1:
+                    (xa, ya), (xb, yb) = P(Xp[0], zp[0], 0), P(Xp[0], zp[0], 1.1); posts[m_].set_data([xa, xb], [ya, yb])
+                else:
+                    posts[m_].set_data([], [])
+                m_ += 1
+        j0 = max(0, i - int(ec["trail_s"] * hz))
+        trail.set_data(*SV.ground_line(P, cam, xw[j0:i + 1], yw[j0:i + 1], zmin=0.3))
+        ahead.set_data(*SV.ground_line(P, cam, xw[i:], yw[i:], zmin=0.3))   # この先の実測の軌跡 (窓の終わりまで)
+        Xe, ze = SV.to_cam(np.array([[xw[i], yw[i]]]), cam)
+        ego.update(SV.car_polys_yaw(P, ze[0], Xe[0], dpsi[i], vw, BLUE, False), 20)
+        jt = min(i + int(2.2 * hz), len(t) - 1); tr_ok = jt > i + int(1.0 * hz)
+        trail_tx.set_visible(tr_ok)
+        if tr_ok:
+            Xt, zt = SV.to_cam(np.array([[xw[jt], yw[jt]]]), cam); px_, py_ = P(Xt[0] - 0.8, max(zt[0], 1.0)); trail_tx.set_position((px_, py_))
+        ego_tx.set_text(f"自車 {v[i] * 3.6:.0f} km/h")
+        lka_on = req[i] > 0.5 and np.nan_to_num(D["lka"][i]) == 5
+        mode_tx.set_text("LKA 作動中" if lka_on else "LKA 停止"); mode_tx.get_bbox_patch().set_facecolor(BLUE if lka_on else STEEL)
+        L.popup()
+        L.stage(k, f"{'①②③④'[k]} {ST[k]['title']}", SUB[k], end)
+        L.clock.set_text(f"t = {tt:+.2f} s")
+        pr.update(tt)
+        for c_ in curs:
+            c_.set_xdata([tt, tt])
+        if fills[0] is not None:
+            for f_ in fills[0]:
+                f_.remove()
+        w = (t <= tt + 1e-9) & conf
+        fills[0] = [a.fill_between(t, 0, 1, where=w, color=RED, alpha=0.14, lw=0, transform=a.get_xaxis_transform(), zorder=0.5) for a in tw[1:] + [A[0]]]
+        for (a_, b_), lb in zip(cr, cf_lab):
+            lb.set_visible(tt >= a_)
+        for x_, mk, tx in peaks:
+            mk.set_visible(tt >= x_); tx.set_visible(tt >= x_)
+        # 状態の箱・ステアリング・矢印
+        sa = np.sign(cmd[i]) if (req[i] > 0.5 and abs(cmd[i]) >= ec["dir_min_cmd"]) else 0
+        sd = np.sign(drv[i]) if abs(drv[i]) >= ec["dir_min_drv"] else 0
+        dname = {1: "左へ", -1: "右へ"}
+        if sa:
+            box_a.set_facecolor(BLUE); tx_a.set_color("white"); tx_a.set_text(f"ADAS 操舵指令\n{dname[sa]}")
+        else:
+            box_a.set_facecolor("#E9ECF1"); tx_a.set_color(BLUE); tx_a.set_text("ADAS 操舵指令\n小さい")
+        if sd:
+            box_d.set_facecolor(ORANGE); tx_d.set_color("white"); tx_d.set_text(f"運転者トルク\n{dname[sd]}")
+        else:
+            box_d.set_facecolor("#E9ECF1"); tx_d.set_color(MUTED); tx_d.set_text("運転者トルク\n小さい")
+        cf = bool(conf[i]); frame.set_visible(cf); cf_tx.set_visible(cf); st_tx.set_visible(not cf)
+        for grp in (wh, arr):
+            if grp[0]:
+                for a_ in grp[0]:
+                    a_.remove()
+        wh[0] = steering_wheel(aw, ang[i], RED if cf else NAVY)
+        arr[0] = []
+        lw_ = 6.0 if cf else 4.0
+        if sa:
+            arr[0] += rot_arrow(aw, 1.32, sa, BLUE, lw_, 50, 130)
+        if sd:
+            arr[0] += rot_arrow(aw, 1.72, sd, ORANGE, lw_, 50, 130)
+        ang_tx.set_text(f"舵角 {ang[i]:+.1f}°"); rate_tx.set_text(f"{rate[i]:+.0f} deg/s")
+        if end:
+            L.end_card("想定リスク: 操舵負担の増加・操舵応答の低下・過剰な修正操舵",
+                       f"実測: 約 {np.mean(vc):.0f} km/h・ウインカーなしで、ADAS と運転者の逆向きの入力が {len(cr)} 回 (計 {vals['conflict_total_s']:.1f} s)\n"
+                       f"舵角速度 最大 {vals['rate_absmax_deg_s']:.0f} deg/s、ヨーレート {vals['yaw_max_deg_s']:+.1f} 〜 {vals['yaw_min_deg_s']:+.1f} deg/s\n"
+                       "上のリスクの発生は記録から確定できない (切り返しは通常の車線変更でも起きる)", head_fs=16)
+
+    frames = SV.frame_schedule(V["fps"], lo, hi, ec["speed_segments"], {}, 0.0, ec["hold_start_s"], ec["hold_end_s"])
+    snaps = SV.encode_frames(fig, frames, draw, L.speed, V, out / f"{ec['out_name']}.mp4", [-5.0, -2.1, -1.0, 0.3, 2.0, 4.0])
+    plt.close(fig)
+    for k_, im in snaps.items():
+        plt.imsave(out / SV.snap_name(k_), im)
+    vals.update(n_frames=len(frames), duration_s=round(len(frames) / V["fps"], 2), stage_titles=[s_["title"] for s_ in ST], stage_subtitles=SUB)
+    json.dump(vals, open(out / f"{ec['out_name']}_values.json", "w"), ensure_ascii=False, indent=1)
+    return vals
+
+
+def radar_objects(ec, r, D, xw, yw, psi, scfg):
+    """レーダーの全トラックを、自車の姿勢 (車速とヨーレートの積分) で世界の座標に移し、位置のつながりで物体にまとめる。
+    枠の番号は別の物体に使い回されるので使わない。動く物体 (対地の速さ ≥ min_ground_speed_mps) だけ。返す: 物体の一覧 (t・X・Y・vg・枠)"""
+    from electrical import additional_extract as AX
+    from electrical.additional_lead_lat import tracks
+    from near_miss.io.rlog import load_schema
+    rc = ec["radar"]; Lc = ec["view"]["car_len_m"]
+    lead_cfg = yaml.safe_load(open(REPO / scfg["lead_config"]))["lead"]; root = REPO / yaml.safe_load(open(REPO / scfg["survey_config"]))["sample"]["toyota_root"]
+    s = AX.read(root / r.seg / "rlog.zst", load_schema()); t0 = float(min(s.t[0], s.P[0, 0] if len(s.P) else s.t[0]))
+    T = tracks(s, lead_cfg["radar"][r.key], lead_cfg["track_fields"]); T = T[T.valid > 0].copy(); T["t"] = T.t - t0 - r.t - rc["time_lag_s"]   # トラックの横位置の遅れ (設定の注記)
+    t = D["t"]; hz = ec["grid_hz"]; T = T[(T.t >= t[0]) & (T.t <= t[-1])].copy()
+    j = np.clip(np.round((T.t.to_numpy() - t[0]) * hz).astype(int), 0, len(t) - 1)
+    latL = rc["lat_sign"] * T.lat.to_numpy(); d = T.d.to_numpy(); c, s_ = np.cos(psi[j]), np.sin(psi[j])
+    T["X"] = xw[j] + (Lc + d) * c - latL * s_; T["Y"] = yw[j] + (Lc + d) * s_ + latL * c       # 自車の前の端 (後ろの端 + 車長) から
+    T["vg"] = T.vrel.to_numpy() + np.nan_to_num(D["v"])[j]; T["latL"] = latL
+    T = T[(T.vg >= rc["min_ground_speed_mps"]) & (T.d <= rc["max_dist_m"])].sort_values("t")
+    objs = []
+    for x in T.itertuples():
+        best, bd = None, None
+        for k, o in enumerate(objs):
+            dtk = x.t - o["t"][-1]
+            if dtk > rc["max_gap_s"] or dtk < -rc["bin_s"]:
+                continue
+            dx = x.X - (o["X"][-1] + o["vg"][-1] * dtk); dy = x.Y - o["Y"][-1]          # 前 (世界の X、窓の始めの自車の向き) へ対地の速さで進むと予測
+            if abs(dx) <= rc["gate_long_m"] and abs(dy) <= rc["gate_lat_m"]:
+                sc_ = abs(dx) / rc["gate_long_m"] + abs(dy) / rc["gate_lat_m"]
+                if bd is None or sc_ < bd:
+                    best, bd = k, sc_
+        if best is None:
+            objs.append(dict(t=[x.t], X=[x.X], Y=[x.Y], vg=[x.vg], d=[x.d], latL=[x.latL], slots={int(x.trk)}))
+        else:
+            o = objs[best]
+            for k_, v_ in (("t", x.t), ("X", x.X), ("Y", x.Y), ("vg", x.vg), ("d", x.d), ("latL", x.latL)):
+                o[k_].append(v_)
+            o["slots"].add(int(x.trk))
+    objs = [{k: (np.array(v) if k != "slots" else sorted(v)) for k, v in o.items()} for o in objs]
+    return [o for o in objs if o["t"][-1] - o["t"][0] >= rc["min_dur_s"]]
+
+
+def fit_road(objs, ec):
+    """他の車の位置に、直線の n 車線の道路 (右の車線の中心 Y = a + bX、車線の幅 w) を当てる。向きの初期値は、窓の点が最も多い物体の直線。
+    車線は物体ごとに (残差の中央値で) 割り当て、残差が max_resid_m を超える点 (道路の外の物体) は外す。
+    窓は設定の windows_s (自車が大きく動く間は使わない)、距離は max_dist_m まで (遠い点は自車の向きのずれで横に大きく動く)"""
+    rf = ec["road_fit"]; w = rf["lane_w0_m"]; G_ = []
+    for o in objs:
+        m = (o["d"] <= rf["max_dist_m"]) & np.any([(o["t"] >= w0) & (o["t"] <= w1) for w0, w1 in rf["windows_s"]], axis=0)
+        if m.sum() >= 5:
+            G_.append((o["X"][m], o["Y"][m]))
+    X0, Y0 = max(G_, key=lambda g: len(g[0])); b, a = np.polyfit(X0, Y0, 1)
+    for _ in range(rf["iters"]):
+        rows, rhs, lns = [], [], []
+        for X, Y in G_:
+            e = Y - a - b * X; ln = np.round(np.median(e) / w); ok = np.abs(e - ln * w) <= rf["max_resid_m"]
+            rows.append(np.c_[np.ones(ok.sum()), X[ok], np.full(ok.sum(), ln)]); rhs.append(Y[ok]); lns.append(ln)
+        a, b, w = np.linalg.lstsq(np.vstack(rows), np.concatenate(rhs), rcond=None)[0]
+    lmin = min(lns); a += lmin * w                                                                     # 一番右の車線を 0 にする
+    res = np.concatenate([Y - a - b * X - (np.round(np.median(Y - a - b * X) / w)) * w for X, Y in G_]); ok = np.abs(res) <= rf["max_resid_m"]
+    return float(a), float(b), float(w), dict(n_objects=len(G_), n_points=int(len(res)), n_used=int(ok.sum()), resid_std_m=float(np.std(res[ok])),
+                                              heading_deg=float(np.rad2deg(np.arctan(b))), lanes_used=sorted({int(x - lmin) for x in lns}))
+
+
+class RoadRef:
+    """想定の道路の中心線 (右の車線の中心)。前半の直線 (a1 + b1 X) と後半の直線 (a2 + b2 X) を、両方に接する 1 つの円弧 (小さい角の
+    放物線の近似。曲がりの向きは 1 つ) でつなぐ。接点は 2 本の交点 Xi から ±T (T = Xi − X0)。
+    道路の座標: 前 s (中心線の弧長)、左 lat。向きは小さい (数度) ので、法線の足は 1 次の近似"""
+    def __init__(self, a1, b1, a2, b2, X0, xr):
+        self.Xg = np.arange(xr[0], xr[1], 0.25); db = b2 - b1
+        Xi = (a1 - a2) / db if abs(db) > 1e-9 else X0; T = max(Xi - X0, 1.0); self.Xi, self.T = float(Xi), float(T)
+        L1 = a1 + b1 * self.Xg; q = np.clip(self.Xg - (Xi - T), 0, 2 * T)
+        self.Yg = L1 + db * q ** 2 / (4 * T) + db * np.maximum(self.Xg - (Xi + T), 0)
+        self.hg = np.arctan(np.gradient(self.Yg, self.Xg))
+        self.sg = np.r_[0, np.cumsum(np.hypot(np.diff(self.Xg), np.diff(self.Yg)))]
+        k = np.gradient(self.hg, self.sg); self.kappa_max = float(np.max(np.abs(k)))
+
+    def to_road(self, X, Y):
+        X, Y = np.asarray(X, float), np.asarray(Y, float); yc, h = np.interp(X, self.Xg, self.Yg), np.interp(X, self.Xg, self.hg)
+        e = Y - yc; return np.interp(X + e * np.sin(h) * np.cos(h), self.Xg, self.sg), e * np.cos(h)
+
+    def heading(self, s_):
+        return np.interp(s_, self.sg, self.hg)
+
+    def pt(self, s_, o):
+        s_ = np.asarray(s_, float); o = np.asarray(o, float) + 0 * s_; X = np.interp(s_, self.sg, self.Xg); yc, h = np.interp(X, self.Xg, self.Yg), np.interp(X, self.Xg, self.hg)
+        return np.c_[X - o * np.sin(h), yc + o * np.cos(h)]
+
+
+def fit_road_blend(objs, ec, xw, t):
+    """前半 (操舵の前) の他の車に直線の n 車線を当て (fit_road)、後半の他の車には同じ車線の幅で別の直線を当てて、1 つの円弧でつなぐ"""
+    rf = ec["road_fit"]; a1, b1, w, st = fit_road(objs, dict(ec, road_fit=dict(rf, windows_s=rf["windows_s"])))
+    rows, rhs = [], []
+    for o in objs:
+        m = (o["d"] <= rf["post_max_dist_m"]) & np.any([(o["t"] >= w0) & (o["t"] <= w1) for w0, w1 in rf["post_windows_s"]], axis=0)
+        if m.sum() >= 5:
+            X, Y = o["X"][m], o["Y"][m]; ln = np.round(np.median(Y - a1 - b1 * X) / w); rows.append(np.c_[np.ones(m.sum()), X]); rhs.append(Y - ln * w)
+    a2, b2 = np.linalg.lstsq(np.vstack(rows), np.concatenate(rhs), rcond=None)[0] if rows else (a1, b1)
+    X0 = float(np.interp(rf["arc_from_s"], t, xw))
+    R = RoadRef(a1, b1, a2, b2, X0, (xw.min() - 300, xw.max() + 500))
+    st.update(lane_width_m=float(w), pre_heading_deg=float(np.rad2deg(np.arctan(b1))), post_heading_deg=float(np.rad2deg(np.arctan(b2))),
+              arc_X_m=[R.Xi - R.T, R.Xi + R.T], arc_radius_m=float(1 / R.kappa_max) if R.kappa_max > 0 else None)
+    return R, float(w), st
+
+
+def object_tracks(objs, t, to_road, ec):
+    """物体ごとに、道路の座標 (前 s・左 lat) を動画の格子に並べる。観測の間 (欠け ≤ max_gap_s) は線形につなぎ、smooth_s で平滑。
+    最初の観測から fade_in_s で現れ、最後の観測の後は直前の速さで fade_out_s だけ進めながら消す (視野を出た車を急に消さない)"""
+    rc = ec["radar"]; hz = ec["grid_hz"]; out = []
+    for k, o in enumerate(objs):
+        s_o, l_o = to_road(o["X"], o["Y"]); tt, ix = np.unique(o["t"], return_inverse=True)
+        sm = np.bincount(ix, s_o) / np.bincount(ix); lm = np.bincount(ix, l_o) / np.bincount(ix); vm = np.bincount(ix, o["vg"]) / np.bincount(ix)
+        dm = np.bincount(ix, o["d"]) / np.bincount(ix)                                                   # レーダーの前後の距離 (自車の前の端から)
+        m = (t >= tt[0]) & (t <= tt[-1]); S = np.full(t.size, np.nan); Lt = np.full(t.size, np.nan)
+        gap_ok = np.ones(t.size, bool); jn = np.clip(np.searchsorted(tt, t), 1, len(tt) - 1); gap_ok = (tt[jn] - tt[jn - 1]) <= rc["max_gap_s"]
+        m &= gap_ok
+        S[m] = np.interp(t[m], tt, sm); Lt[m] = np.interp(t[m], tt, lm)
+        n = max(1, int(round(rc["smooth_s"] * hz)))
+        if m.sum() > n:
+            ker = np.ones(n) / n; idx = np.flatnonzero(m)
+            for arr in (S, Lt):
+                v_ = arr[idx]; pad = np.r_[np.full(n // 2, v_[0]), v_, np.full(n - 1 - n // 2, v_[-1])]; arr[idx] = np.convolve(pad, ker, "valid")
+        ex = rc["extrap"]; ext = np.zeros(t.size, bool); ifst, il = np.flatnonzero(m)[0], np.flatnonzero(m)[-1]
+        w0_ = tt <= tt[0] + 0.5; w_ = (tt >= tt[-1] - 0.5)
+        vs0 = np.polyfit(tt[w0_], sm[w0_], 1)[0] if w0_.sum() >= 3 else float(vm[0])
+        vs = np.polyfit(tt[w_], sm[w_], 1)[0] if w_.sum() >= 3 else float(vm[-1]); vl = np.polyfit(tt[w_], lm[w_], 1)[0] if w_.sum() >= 3 else 0.0
+        back = o["d"][0] <= ex["near_m"]; fwd = o["d"][-1] <= ex["near_m"]   # 近い距離で現れた・消えた = レーダーの視野の横から出入りした
+        alpha = np.zeros(t.size)
+        if back:   # 見える前: 最初の 0.5 s の前への速さで時間をさかのぼって延ばす (推定。薄く描く)。横は最初の 0.5 s の平均
+            alpha[m] = np.clip(ex["alpha"] + (1 - ex["alpha"]) * (t[m] - tt[0]) / rc["fade_in_s"], 0, 1)
+            bk = (t < t[ifst]) & (t >= t[ifst] - ex["back_s"]); S[bk] = S[ifst] + vs0 * (t[bk] - t[ifst]); Lt[bk] = float(np.mean(lm[w0_]))
+            alpha[bk] = ex["alpha"] * np.clip((t[bk] - (t[ifst] - ex["back_s"])) / ex["edge_fade_s"], 0, 1); ext |= bk
+        else:
+            alpha[m] = np.clip((t[m] - tt[0]) / rc["fade_in_s"], 0, 1)
+        if fwd:    # 見えなくなった後: 最後の 0.5 s の前への速さで延ばす (推定。薄く描く)。横は動かさない
+            fo = (t > t[il]) & (t <= t[il] + ex["fwd_s"]); S[fo] = S[il] + vs * (t[fo] - t[il]); Lt[fo] = Lt[il]
+            alpha[fo] = ex["alpha"] * np.clip((t[il] + ex["fwd_s"] - t[fo]) / ex["edge_fade_s"], 0, 1); ext |= fo
+            nr = (t > t[il] - rc["fade_in_s"]) & m; alpha[nr] = np.minimum(alpha[nr], 1 - (1 - ex["alpha"]) * (t[nr] - (t[il] - rc["fade_in_s"])) / rc["fade_in_s"])
+        else:      # 遠くで見えなくなった: 直前の速さで進めながら消す。横は動かさない (視野の端の反射点の動きを延ばさない)
+            fo = (t > t[il]) & (t <= t[il] + rc["fade_out_s"])
+            S[fo] = S[il] + vs * (t[fo] - t[il]); Lt[fo] = Lt[il]; alpha[fo] = 1 - (t[fo] - t[il]) / rc["fade_out_s"]
+        hd = np.zeros(t.size); okh = np.isfinite(S)
+        if okh.sum() > 3:
+            hd[okh] = np.clip(np.arctan2(np.gradient(Lt[okh]), np.maximum(np.gradient(S[okh]), 1e-3)), -np.deg2rad(rc["max_heading_deg"]), np.deg2rad(rc["max_heading_deg"]))
+        hd[ext] = 0.0
+        out.append(dict(id=k, s=S, lat=Lt, alpha=alpha, head=hd, vg=np.interp(t, tt, vm), t_first=float(tt[0]), t_last=float(tt[-1]), slots=o["slots"],
+                        n=int(len(tt)), lat_obs=lm, t_obs=tt, s_obs=sm, d_obs=dm, obs=m, ext=ext, d_first=float(o["d"][0]), d_last=float(o["d"][-1]),
+                        extrap=dict(back_s=float(ex["back_s"]) if back else 0.0, back_v_mps=float(vs0) if back else None,
+                                    fwd_s=float(ex["fwd_s"]) if fwd else 0.0, fwd_v_mps=float(vs) if fwd else None)))
+    return out
+
+
+def video_steer_conflict_v2(cfg, ec, out):
+    """S069 の作り直し: 自車の位置・向きは車速とヨーレートの積分、他の車はレーダーの位置 (位置のつながりで物体にまとめる)。
+    道路は他の車の動きに当てた直線の 2 車線 (想定)。後ろ上からのカメラは道路に固定 (自車の横の動きと向きが車線に対して見える)。
+    走行場面に運転者・ADAS の向きの矢印と対立の札、下に俯瞰 (縦横同じ縮尺)。④ から俯瞰に想定のリスクの軌跡 (模式) を重ねる"""
+    from matplotlib.patches import Polygon
+    from electrical.additional_screen import runs
+    D, r, scfg = load_steer_conflict(ec); V = {**cfg["video"], **ec.get("encode", {})}; lo, hi = ec["window_s"]; t = D["t"]; vw = ec["view"]; P = SV.Persp(vw)
+    hz = ec["grid_hz"]; dt = 1.0 / hz; cc = scfg["p2"]["conflict"]; Lc, Wc = vw["car_len_m"], vw["car_w_m"]
+    ST = ec["stages"]; t_st = [s["t"] for s in ST]; SC = [BLUE, ORANGE, RED, GREEN]
+    cmd, drv, req = (np.nan_to_num(D[k]) for k in ("cmd", "drv", "req"))
+    epsN = np.nan_to_num(D["eps"]) * scfg["p2"]["eps_scale"].get(ec["eps_scale_key"], scfg["p2"]["eps_scale"]["default"]) / 100.0
+    conf = (req > 0.5) & (np.abs(cmd) >= cc["steer_cmd_min"]) & (np.abs(drv) >= cc["drv_min"]) & (np.sign(cmd) != np.sign(drv))   # P2 の「同時の対立」
+    cr = [(float(t[a]), float(t[b - 1])) for a, b in runs(conf)]
+    # ---- 自車の姿勢 (後ろの端): 車速とヨーレートの積分 (左 +)
+    yr = np.deg2rad(np.nan_to_num(D["yaw"])); psi = np.cumsum(yr) * dt; v = np.nan_to_num(D["v"])
+    xw = np.cumsum(v * np.cos(psi)) * dt; yw = np.cumsum(v * np.sin(psi)) * dt
+    # ---- 他の車 (レーダー) と、道路 (想定: 他の車に当てた直線の 2 車線)
+    objs = radar_objects(ec, r, D, xw, yw, psi, scfg)
+    RD, lw_, rfit = fit_road_blend(objs, ec, xw, t); nl = ec["road_fit"]["n_lanes"]
+    to_road, road_pt = RD.to_road, RD.pt                                                              # 道路の座標 (前 s、左 o) ⇔ 世界
+    s_e, lat_e = to_road(xw, yw); dpsi = psi - RD.heading(s_e)
+    edge_r, edge_l = -lw_ / 2, (nl - 0.5) * lw_; sh = ec["road"]["shoulder_m"]
+    OB = object_tracks(objs, t, to_road, ec)
+    OB = [o for o in OB if edge_r - sh <= np.nanmedian(o["lat_obs"]) <= edge_l + sh]                  # 道路の外の物体は描かない
+    pre = (t <= t_st[1])
+    def lead_score(o):
+        m_ = pre & np.isfinite(o["s"]) & (o["alpha"] > 0.99); return int(np.sum(m_ & (np.abs(o["lat"] - lat_e) < lw_ / 2) & (o["s"] > s_e)))
+    lead = max(OB, key=lead_score) if OB else None
+    i0 = lambda tt: int(np.clip(np.round((tt - lo) * hz), 0, len(t) - 1))
+    near = lambda tt: int(np.argmin(np.abs(t - tt)))
+    rate = np.nan_to_num(D["rate"]); yaw = np.nan_to_num(D["yaw"]); ang = np.nan_to_num(D["ang"]); ay = np.nan_to_num(D["ay"])
+    ir_max, iy_max, iy_min = int(np.argmax(np.abs(rate))), int(np.argmax(yaw)), int(np.argmin(yaw))
+    bl = D["bl_raw"]; bl_none = bool(np.isfinite(bl).any() and np.all(bl[np.isfinite(bl)] == 3))   # TURN_SIGNALS: 3 = なし (DBC の値の表)
+    vc = [float(np.mean(v[(t >= a) & (t <= b)]) * 3.6) for a, b in cr]
+    # ---- 想定のリスクの軌跡 (模式。俯瞰だけに描く)
+    rk = ec["risk"]; tau = rk["delay_s"]
+    lat_d = np.interp(t - tau, t, lat_e)                                                             # 操舵の応答が tau だけ遅れた場合
+    ta = cr[-1][1] if rk["overshoot_from"] == "last_conflict_end" else float(rk["overshoot_from"]); To = rk["overshoot_T_s"]
+    ph = np.clip((t - ta) / To, 0, 1); bump = rk["overshoot_m"] * 64 * ph ** 3 * (1 - ph) ** 3; lat_o = lat_e - bump   # 対立の解消後に右へ行き過ぎた場合 (始めと終わりの横加速度 0)
+    ay_extra = float(np.max(np.abs(np.gradient(np.gradient(bump, t), t))))
+    def gap_to(o, latp):
+        m_ = np.isfinite(o["s"]) & (o["alpha"] > 0.99) & (o["s"] >= s_e) & (o["s"] <= s_e + Lc + rk["pass_window_m"])
+        return float(np.min(np.abs(latp[m_] - o["lat"][m_]) - Wc)) if m_.any() else None, (float(t[m_][np.argmin(np.abs(latp[m_] - o["lat"][m_]))]) if m_.any() else None)
+    g_meas, t_gm = gap_to(lead, lat_e) if lead else (None, None); g_del, t_gd = gap_to(lead, lat_d) if lead else (None, None)
+    wo = t >= ta; mr_meas = float(np.min(lat_e[wo] - Wc / 2 - edge_r)); mr_os = float(np.min(lat_o[wo] - Wc / 2 - edge_r)); t_os = float(t[wo][np.argmin(lat_o[wo])])
+    MR = ec.get("main_risk")                                                                          # v3 から: 走行場面に車間と想定の軌跡 (模式)
+    d_lead = np.full(t.size, np.nan); show_gap = np.zeros(t.size, bool); gh_d = gh_o = np.zeros(t.size, bool); mrv = None
+    if MR and lead is not None:
+        okg = lead["obs"] & ~lead["ext"] & (lead["alpha"] > 0.99)                                     # レーダーが捉えている間だけ (延ばした推定・現れる途中は除く)
+        d_lead = np.where(okg, np.interp(t, lead["t_obs"], lead["d_obs"]), np.nan)
+        show_gap = np.isfinite(d_lead) & (np.abs(lead["lat"] - lat_e) < MR["gap_max_dlat_m"])
+        thw = d_lead / np.maximum(v, 0.1)
+        gh_d = (t >= cr[0][0]) & (t <= MR["delay_until_s"]); gh_o = t >= ta
+        def ghost_clear(latp, m_):                                                                    # 想定の自車 (模式) と前の車の車体の間隔
+            ok_ = m_ & np.isfinite(lead["s"]) & (lead["alpha"] > 0.05); ds_ = lead["s"] - s_e; dl_ = np.abs(latp - lead["lat"])
+            lo_ov = ok_ & (np.abs(ds_) < Lc); la_ov = ok_ & (dl_ < Wc)
+            return dict(lat_gap_min_when_alongside_m=float(np.min(dl_[lo_ov]) - Wc) if lo_ov.any() else None,
+                        long_gap_min_when_in_line_m=float(np.min(np.abs(ds_[la_ov])) - Lc) if la_ov.any() else None,
+                        t_long_gap_min_s=float(t[la_ov][np.argmin(np.abs(ds_[la_ov]))]) if la_ov.any() else None,
+                        body_overlap=bool((lo_ov & la_ov).any()))
+        gs_ = np.flatnonzero(show_gap)
+        mrv = dict(gap_def="レーダーの前後の距離 (自車の前の端から)。前の車を捉えている間、横のずれ < gap_max_dlat_m の間だけ表示",
+                   gap_at_conflict_start=[dict(t_s=a_, gap_m=float(d_lead[near(a_)]) if np.isfinite(d_lead[near(a_)]) else None,
+                                               thw_s=float(thw[near(a_)]) if np.isfinite(thw[near(a_)]) else None, shown=bool(show_gap[near(a_)])) for a_, _ in cr],
+                   gap_shown_range_s=[float(t[gs_[0]]), float(t[gs_[-1]])] if gs_.size else None,
+                   gap_min_shown_m=float(np.min(d_lead[show_gap])) if gs_.size else None, thw_min_shown_s=float(np.min(thw[show_gap])) if gs_.size else None,
+                   ghost_delay_window_s=[float(cr[0][0]), float(MR["delay_until_s"])], ghost_overshoot_from_s=float(ta),
+                   ghost_delay_vs_lead=ghost_clear(lat_d, gh_d), measured_vs_lead=ghost_clear(lat_e, gh_d),
+                   ghost_delay_lat_diff_max_m=float(np.max(np.abs(lat_d - lat_e)[gh_d])), ghost_overshoot_lat_diff_max_m=float(np.max(np.abs(lat_o - lat_e)[gh_o])))
+    # 延ばした (推定の) 部分と自車の間隔: 前後に重なる間の横の間隔の最小、横に重なる間の前後の間隔の最小 (車体の間)
+    def ext_clearance(o):
+        m_ = o["ext"] & np.isfinite(o["s"]) & (o["alpha"] > 0.05)
+        if not m_.any():
+            return None
+        ds_ = o["s"][m_] - s_e[m_]; dl_ = np.abs(o["lat"][m_] - lat_e[m_])
+        lo_ov = np.abs(ds_) < Lc; la_ov = dl_ < Wc
+        return dict(lat_gap_min_m=float(np.min(dl_[lo_ov]) - Wc) if lo_ov.any() else None,
+                    long_gap_min_m=float(np.min(np.abs(ds_[la_ov])) - Lc) if la_ov.any() else None,
+                    t_range_s=[float(t[m_][0]), float(t[m_][-1])])
+    # 道路の当てはめの確かめ: 自車が大きく動く間 (当てはめに使わない窓) の、他の車の車線の中心からのずれ
+    chk = {}
+    for o in OB:
+        ln_ = np.round(np.median(o["lat_obs"]) / lw_) * lw_
+        for w0, w1 in ec["road_fit"]["check_s"]:
+            m_ = (o["t_obs"] >= w0) & (o["t_obs"] <= w1)
+            if m_.sum() >= 3:
+                chk[f"obj{o['id']}_{w0:+.1f}_{w1:+.1f}"] = float(np.mean(o["lat_obs"][m_] - ln_))
+    okc = (np.abs(t) <= 4)
+    vals = dict(scene_id=ec["scene_id"], seg=r.seg, t_scene_s=float(r.t), window_s=[lo, hi], stage_start_s=t_st, grid_hz=hz,
+                conflict_def=dict(steer_cmd_min=cc["steer_cmd_min"], drv_min=cc["drv_min"], req="on", sign="opposite"),
+                conflicts_s=cr, n_conflicts=len(cr), conflict_total_s=float(conf.sum() * dt), v_kmh_in_conflicts=vc,
+                v_kmh_start=float(v[0] * 3.6), v_kmh_end=float(v[-1] * 3.6),
+                rate_absmax_deg_s=float(rate[ir_max]), t_rate_absmax_s=float(t[ir_max]), rate_min_deg_s=float(rate.min()), t_rate_min_s=float(t[np.argmin(rate)]),
+                yaw_max_deg_s=float(yaw[iy_max]), t_yaw_max_s=float(t[iy_max]), yaw_min_deg_s=float(yaw[iy_min]), t_yaw_min_s=float(t[iy_min]),
+                angle_max_deg=float(ang.max()), angle_min_deg=float(ang.min()), ay_max=float(ay.max()), ay_min=float(ay.min()),
+                cmd_range_raw=[float(cmd.min()), float(cmd.max())], drv_range_raw=[float(drv.min()), float(drv.max())], eps_scaled_range=[float(epsN.min()), float(epsN.max())],
+                blinker_none_whole_window=bl_none, blinker_samples=int(np.isfinite(bl).sum()),
+                consistency=dict(corr_angle_yaw=float(np.corrcoef(ang[okc], yaw[okc])[0, 1]), corr_ay_v_yaw=float(np.corrcoef(ay[okc], (v * np.deg2rad(yaw))[okc])[0, 1]),
+                                 slope_ay_on_v_yaw=float(np.polyfit((v * np.deg2rad(yaw))[okc], ay[okc], 1)[0])),
+                road_fit=dict(**rfit, n_lanes=nl, windows_s=ec["road_fit"]["windows_s"], post_windows_s=ec["road_fit"]["post_windows_s"], check_lat_offset_m=chk),
+                ego_path=dict(lat_range_m=[float(lat_e.min()), float(lat_e.max())], t_lat_max_s=float(t[np.argmax(lat_e)]),
+                              lat_at_s={f"{x_:+.1f}": float(lat_e[near(x_)]) for x_ in (lo, -2.5, -1.0, 0.0, 1.0, 2.6, hi)},
+                              dpsi_range_deg=[float(np.rad2deg(dpsi.min())), float(np.rad2deg(dpsi.max()))], max_step_m=float(np.max(np.hypot(np.diff(xw), np.diff(yw))))),
+                radar_objects=[dict(id=o["id"], slots=o["slots"], t_first_s=o["t_first"], t_last_s=o["t_last"], n_times=o["n"],
+                                    lat_obs_range_m=[float(o["lat_obs"].min()), float(o["lat_obs"].max())], v_kmh_first=float(o["vg"][near(o["t_first"])] * 3.6),
+                                    v_kmh_last=float(o["vg"][near(o["t_last"])] * 3.6), d_first_m=o["d_first"], d_last_m=o["d_last"], extrap=o["extrap"], extrap_clearance=ext_clearance(o),
+                                    lead=bool(lead is not None and o["id"] == lead["id"])) for o in OB],
+                risk_schematic=dict(delay_s=tau, overshoot_from_s=ta, overshoot_m=rk["overshoot_m"], overshoot_T_s=To, overshoot_extra_ay_peak_mps2=ay_extra,
+                                    lead_body_gap_min_m=dict(measured=g_meas, t_measured=t_gm, delayed=g_del, t_delayed=t_gd),
+                                    right_edge_margin_min_m=dict(measured=mr_meas, overshoot=mr_os, t_overshoot_min=t_os)),
+                speed_segments=ec["speed_segments"])
+    if mrv:
+        vals["main_risk"] = mrv
+    vA = (lambda tt: float(lead["vg"][near(tt)] * 3.6)) if lead else None
+    g0 = (mrv["gap_at_conflict_start"][0] if mrv else {}) or {}
+    KW = dict(vA0=vA(lo) if lead else 0, vA1=vA(t_st[1]) if lead else 0, rate=vals["rate_absmax_deg_s"], v=vc[0],
+              ymax=vals["yaw_max_deg_s"], ymin=vals["yaw_min_deg_s"], gap=g0.get("gap_m") or 0, thw=g0.get("thw_s") or 0, tau=tau)
+    SUB = [x.format(**KW) for x in ec["subs"]]
+
+    fig = plt.figure(figsize=V["size_in"], dpi=V["dpi"])
+    L = SV.StoryLayout(fig, V["size_in"], THEME, ec["title"], ec["foot"], [s_["chip"] for s_ in ST], SC, P.hor, chip_dx=0.26, title_fs=ec.get("title_fs", 12.5))
+    ax, W2 = L.ax, L.W2
+    shoulder = Polygon(np.zeros((3, 2)), fc="#A3A9B0", zorder=1, lw=0); ax.add_patch(shoulder)
+    asph = Polygon(np.zeros((3, 2)), fc="#8C939C", zorder=1.2, lw=0); ax.add_patch(asph)
+    edges = [ax.plot([], [], color="white", lw=2.6, zorder=2)[0] for _ in range(2)]
+    dp, dl = ec["road"]["dash_period_m"], ec["road"]["dash_len_m"]; n_d = int(vw["view_ahead_m"] / dp) + 4
+    dashes = [ax.plot([], [], color="white", lw=2.2, zorder=2, solid_capstyle="butt")[0] for _ in range(n_d * (nl - 1))]
+    posts = [ax.plot([], [], color="#5A6270", lw=1.5, zorder=2)[0] for _ in range(2 * (int(vw["view_ahead_m"] / vw["post_period_m"]) + 3))]
+    trail, = ax.plot([], [], color=NAVY, lw=2.6, alpha=0.7, zorder=3, solid_capstyle="round")
+    trail_cf, = ax.plot([], [], color=RED, lw=3.4, alpha=0.85, zorder=3.1, solid_capstyle="round")
+    ego = SV.CarArt(ax); oarts = [SV.CarArt(ax) for _ in OB]
+    est_tx = [ax.text(0, 0, ec["radar"]["extrap"]["label"], ha="center", va="bottom", fontsize=9, weight="bold", color=MUTED, zorder=28, visible=False,
+                      bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.7)) for _ in OB]
+    lead_tx = ax.text(0, 0, "", ha="left", va="center", fontsize=10.5, weight="bold", color="#3E4A5C", zorder=29, visible=False,
+                      bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.85))
+    ego_tx = ax.text(-W2 + 0.03, 0.60, "", ha="left", va="center", fontsize=15, weight="bold", color=NAVY, zorder=30,
+                     bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="none", alpha=0.9))
+    mode_tx = ax.text(-W2 + 0.03, 0.515, "", ha="left", va="center", fontsize=14, weight="bold", color="white", zorder=30, bbox=dict(boxstyle="round,pad=0.3", fc=BLUE, ec="none"))
+    tag_tx = ax.text(W2 - 0.02, 0.60, "ウインカー操作なし" if bl_none else "", ha="right", va="center", fontsize=12, weight="bold", color=NAVY, zorder=30,
+                     bbox=dict(boxstyle="round,pad=0.3", fc="white", ec=STEEL, lw=0.8))
+    cf_badge = ax.text(0, 0, "操舵入力の対立", ha="left", va="center", fontsize=14, weight="bold", color="white", zorder=33, visible=False,
+                       bbox=dict(boxstyle="round,pad=0.3", fc=RED, ec="white", lw=1.5))
+    scene_arr = [None]
+    if MR:   # 車間の札、想定の軌跡 (模式) の線・枠・札、舵角速度とヨーレートの札
+        gap_tx = ax.text(0, 0, "", ha="left", va="bottom", fontsize=10.5, weight="bold", color=NAVY, zorder=29, visible=False,
+                         bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=NAVY, lw=1.0, alpha=0.9))
+        GH = []
+        for lat_r, m_r, col, lab_r in ((lat_d, gh_d, RED, MR["label_delay"]), (lat_o, gh_o, ORANGE, MR["label_overshoot"])):
+            gl, = ax.plot([], [], color=col, lw=3.0, ls=(0, (3, 2)), alpha=MR["ghost_alpha"], zorder=3.3)
+            gb, = ax.plot([], [], color=col, lw=2.0, ls=(0, (3, 2)), alpha=MR["ghost_alpha"], zorder=26)
+            gt = ax.text(0, 0, lab_r, ha="left", va="top", fontsize=11, weight="bold", color=col, zorder=31, visible=False,
+                         bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=col, lw=1.0, alpha=0.9))
+            GH.append((lat_r, m_r, road_pt(s_e, lat_r), gl, gb, gt))
+        co_tx = [ax.text(0, 0, "", ha="right", va="center", fontsize=12, weight="bold", color="white", zorder=31, visible=False,
+                         bbox=dict(boxstyle="round,pad=0.25", fc=c_, ec="white", lw=1.2)) for c_ in ("#8E6BB8", "#2B3445")]
+    # ---- 左下: 俯瞰 (縦横同じ縮尺)
+    ir = ec["inset"]; ai = fig.add_axes(ir["rect"])
+    wpx, hpx = ir["rect"][2] * V["size_in"][0], ir["rect"][3] * V["size_in"][1]
+    yc = (edge_r + edge_l) / 2; span_f = ir["follow_span_m"]
+    def set_win(x0_, sp_):
+        ai.set_xlim(x0_, x0_ + sp_); yh = sp_ * hpx / wpx / 2; ai.set_ylim(yc - yh, yc + yh)                # 縦横同じ縮尺
+    s_all = np.array([s_e.min() - 200, s_e.max() + 200])
+    rect_pts = lambda sc_, lc_, h_: (np.array([[0, -Wc / 2], [Lc, -Wc / 2], [Lc, Wc / 2], [0, Wc / 2]]) @ np.array([[np.cos(h_), np.sin(h_)], [-np.sin(h_), np.cos(h_)]])) + [sc_, lc_]
+
+    def road_base(axx):
+        axx.set_facecolor("#B9C7A5"); axx.set_xticks([]); axx.set_yticks([])
+        for sp_ in axx.spines.values():
+            sp_.set_color("#C9D3DF")
+        axx.fill_between(s_all, edge_r - sh, edge_l + sh, color="#A3A9B0", lw=0, zorder=1); axx.fill_between(s_all, edge_r, edge_l, color="#8C939C", lw=0, zorder=1.2)
+        for e_ in (edge_r, edge_l):
+            axx.plot(s_all, [e_, e_], color="white", lw=1.4, zorder=2)
+        for k in range(1, nl):
+            ss_ = np.arange(np.floor(s_all[0] / dp) * dp, s_all[1], dp)
+            axx.plot(np.c_[ss_, ss_ + dl, np.full_like(ss_, np.nan)].ravel(), np.full(ss_.size * 3, edge_r + k * lw_), color="white", lw=1.2, zorder=2)
+
+    road_base(ai)
+    itrail, = ai.plot([], [], color=NAVY, lw=1.8, zorder=4); itrail_cf, = ai.plot([], [], color=RED, lw=2.6, zorder=4.1)
+    igh = [ai.plot([], [], color=c_, lw=1.8, ls=(0, (3, 2)), zorder=4.5)[0] for c_ in (RED, ORANGE)] if MR else []
+    iego = Polygon(rect_pts(0, 0, 0), fc=BLUE, ec="white", lw=0.8, zorder=6); ai.add_patch(iego)
+    iobj = [Polygon(rect_pts(0, 0, 0), fc="#7D8A9C", ec="white", lw=0.6, zorder=5) for _ in OB]
+    for pg in iobj:
+        ai.add_patch(pg)
+    ai.text(0.008, 0.06, ir["label"], transform=ai.transAxes, fontsize=9, weight="bold", color=NAVY, va="bottom", zorder=10,
+            bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85))
+    # ---- ④ から: 想定のリスクの軌跡 (模式) の 2 枚の拡大の俯瞰 (縦横同じ縮尺)。実測の軌跡は実線、想定は点線
+    rk_axes = []
+    gap_ = ir["risk_gap"]; wr = (ir["rect"][2] - gap_) / 2
+    jd = near(t_gd) if (lead is not None and t_gd is not None) else near(0.0); jo = near(t_os)
+    md = t >= t_st[1]
+    for n_, (lat_r, mask_r, jj, col, lab_r, xc_) in enumerate(((lat_d, md, jd, RED, ec["risk"]["label_delay"], s_e[jd] + Lc / 2 + ir["risk_dx_m"][0]),
+                                                                (lat_o, wo, jo, ORANGE, ec["risk"]["label_overshoot"], s_e[jo] + Lc / 2 + ir["risk_dx_m"][1]))):
+        ar = fig.add_axes([ir["rect"][0] + n_ * (wr + gap_), ir["rect"][1], wr, ir["rect"][3]]); road_base(ar)
+        sp_ = ir["risk_span_m"]; yh = sp_ * hpx / (wr * V["size_in"][0]) / 2; ar.set_xlim(xc_ - sp_ / 2, xc_ + sp_ / 2); ar.set_ylim(yc - yh, yc + yh)
+        ar.plot(s_e, lat_e, color=NAVY, lw=2.2, zorder=4); ar.plot(np.where(conf, s_e, np.nan), lat_e, color=RED, lw=3.2, zorder=4.1, alpha=0.6)
+        ar.plot(s_e[mask_r], lat_r[mask_r], color=col, lw=2.2, ls=(0, (4, 2.5)), zorder=4.5)
+        if n_ == 0 and lead is not None:
+            ar.add_patch(Polygon(rect_pts(lead["s"][jj], lead["lat"][jj], lead["head"][jj]), fc="#5B6B82", ec="white", lw=0.8, zorder=5))
+            ar.text(lead["s"][jj] + Lc / 2, lead["lat"][jj] - Wc / 2 - 0.4, "前の車", fontsize=8.5, weight="bold", color="#3E4A5C", ha="center", va="top", zorder=8)
+        ar.add_patch(Polygon(rect_pts(s_e[jj], lat_e[jj], dpsi[jj]), fc=BLUE, ec="white", lw=0.8, zorder=6))
+        ar.add_patch(Polygon(rect_pts(s_e[jj], lat_r[jj], dpsi[jj]), fc="none", ec=col, lw=1.8, ls=(0, (3, 2)), zorder=6.5))
+        ar.text(0.02, 0.96, lab_r, transform=ar.transAxes, fontsize=9.5, weight="bold", color=col, ha="left", va="top", zorder=10,
+                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec=col, lw=0.8))
+        if n_ == 1:
+            ar.text(0.98, 0.04, ir["label_risk"], transform=ar.transAxes, fontsize=8, weight="bold", color=NAVY, ha="right", va="bottom", zorder=10,
+                    bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.85))
+        ar.set_visible(False); rk_axes.append(ar)
+    # ---- 右: 4 枚のグラフ (v1 と同じ)
+    gs = fig.add_gridspec(4, 1, left=0.668, right=0.952, top=0.865, bottom=0.315, hspace=0.18)
+    A = [fig.add_subplot(gs[k]) for k in range(4)]
+    for k, a in enumerate(A):
+        a.set_xlim(lo, hi); a.grid(alpha=0.25); a.tick_params(labelsize=8.5)
+        if k < 3:
+            a.tick_params(labelbottom=False)
+    A[3].set_xlabel("抽出の時刻からの時間 [s]", fontsize=9, labelpad=1)
+    tw = [None] + [a.twinx() for a in A[1:]]
+    for a in tw[1:]:
+        a.tick_params(labelsize=8.5)
+    pr = Prog()
+    lab = lambda a, x, y, s, c: a.text(x, y, s, fontsize=9.0, color=c, weight="bold", va="center", zorder=8, transform=a.transAxes,
+                                       bbox=dict(boxstyle="square,pad=0.08", fc="white", ec="none", alpha=0.8))
+    A[0].set_ylim(40, 75); A[0].set_ylabel("km/h", fontsize=8.5, labelpad=1); pr.line(A[0], t, v * 3.6, color=NAVY, lw=2.0); lab(A[0], 0.02, 0.85, "━ 車速", NAVY)
+    A[1].set_ylim(-1500, 1500); A[1].set_ylabel("生の値", fontsize=8.5, labelpad=1); A[1].axhline(0, color="#777777", lw=0.8)
+    tw[1].set_ylim(-4000, 4000)
+    pr.line(tw[1], t, epsN, color="#9AA3AE", lw=1.3); pr.line(A[1], t, cmd * (req > 0.5), color=BLUE, lw=2.0); pr.line(A[1], t, drv, color=ORANGE, lw=2.0)
+    A[1].set_zorder(tw[1].get_zorder() + 1); A[1].patch.set_visible(False)
+    lab(A[1], 0.02, 0.9, "━ ADAS 指令", BLUE); lab(A[1], 0.26, 0.9, "━ 運転者トルク", ORANGE); lab(A[1], 0.56, 0.9, "━ EPS (右軸)", "#7D8A9C")
+    lab(A[1], 0.02, 0.10, "単位未確認", MUTED)
+    A[2].set_ylim(-50, 50); A[2].set_ylabel("舵角 deg", fontsize=8.5, labelpad=1); A[2].axhline(0, color="#777777", lw=0.8)
+    tw[2].set_ylim(-150, 150); tw[2].set_ylabel("deg/s", fontsize=8.5, labelpad=1)
+    pr.line(tw[2], t, rate, color="#8E6BB8", lw=1.4); pr.line(A[2], t, ang, color=NAVY, lw=2.0)
+    A[2].set_zorder(tw[2].get_zorder() + 1); A[2].patch.set_visible(False)
+    lab(A[2], 0.50, 0.9, "━ 舵角", NAVY); lab(A[2], 0.66, 0.9, "━ 舵角速度 (右)", "#8E6BB8")
+    A[3].set_ylim(-13, 13); A[3].set_ylabel("deg/s", fontsize=8.5, labelpad=1); A[3].axhline(0, color="#777777", lw=0.8)
+    tw[3].set_ylim(-4.5, 4.5); tw[3].set_ylabel("m/s²", fontsize=8.5, labelpad=1)
+    pr.line(tw[3], t, ay, color="#9AA3AE", lw=1.3); pr.line(A[3], t, yaw, color="black", lw=1.9)
+    A[3].set_zorder(tw[3].get_zorder() + 1); A[3].patch.set_visible(False)
+    lab(A[3], 0.48, 0.9, "━ ヨーレート", "black"); lab(A[3], 0.72, 0.9, "━ 横加速度 (右)", "#7D8A9C")
+    peaks = []
+    for a, x_, y_, txt, ha_ in ((tw[2], t[ir_max], rate[ir_max], f"{rate[ir_max]:.0f} deg/s", "right"),
+                                (A[3], t[iy_max], yaw[iy_max], f"{yaw[iy_max]:+.1f} deg/s", "right"), (A[3], t[iy_min], yaw[iy_min], f"{yaw[iy_min]:+.1f} deg/s", "left")):
+        mk, = a.plot([x_], [y_], "o", ms=6, mfc="white", mec=RED, mew=2, zorder=9, visible=False)
+        tx = a.text(x_ + (0.15 if ha_ == "left" else -0.2), y_ * (0.93 if ha_ == "left" else 0.62), txt, fontsize=9.5, weight="bold", color=RED, ha=ha_, va="center", visible=False, zorder=9)
+        peaks.append((x_, mk, tx))
+    cf_lab = [A[0].text((a_ + b_) / 2, 44, "対立", fontsize=8.5, color=RED, weight="bold", ha="center", va="center", visible=False, zorder=9) for a_, b_ in cr]
+    curs = [a.axvline(lo, color=NAVY, lw=1, ls=":", zorder=6) for a in A]
+    fills = [None]
+    # ---- 右下: 状態の箱、ステアリング (v1 と同じ)
+    ap = fig.add_axes([0.625, 0.03, 0.365, 0.215]); ap.set_xlim(0, 1); ap.set_ylim(0, 1); ap.axis("off")
+    frame = FancyBboxPatch((-0.015, 0.03), 0.39, 0.94, boxstyle="round,pad=0,rounding_size=0.04", fc="none", ec=RED, lw=2.5, visible=False); ap.add_patch(frame)
+    box_a = FancyBboxPatch((0.0, 0.53), 0.36, 0.40, boxstyle="round,pad=0,rounding_size=0.04", fc=BLUE, ec="none"); ap.add_patch(box_a)
+    tx_a = ap.text(0.18, 0.73, "", ha="center", va="center", fontsize=11, weight="bold", color="white", linespacing=1.3)
+    box_d = FancyBboxPatch((0.0, 0.07), 0.36, 0.40, boxstyle="round,pad=0,rounding_size=0.04", fc="#E9ECF1", ec="none"); ap.add_patch(box_d)
+    tx_d = ap.text(0.18, 0.27, "", ha="center", va="center", fontsize=11, weight="bold", color=MUTED, linespacing=1.3)
+    cf_tx = ap.text(0.57, 0.985, "操舵入力が対立", ha="center", va="top", fontsize=11, weight="bold", color="white", zorder=10, visible=False,
+                    bbox=dict(boxstyle="round,pad=0.2", fc=RED, ec="none"))
+    st_tx = ap.text(0.57, 0.985, "ステアリング (模式)", ha="center", va="top", fontsize=9.5, weight="bold", color=NAVY)
+    aw = fig.add_axes([0.625 + 0.365 * 0.385, 0.028, 0.365 * 0.38, 0.215 * 0.86]); aw.set_xlim(-1.9, 1.9); aw.set_ylim(-1.15, 2.05); aw.set_aspect("equal", adjustable="box"); aw.axis("off")
+    wh = [None]; arr = [None]
+    ang_tx = ap.text(0.78, 0.80, "", fontsize=11, weight="bold", color=NAVY, va="center")
+    rate_tx = ap.text(0.78, 0.55, "", fontsize=11, weight="bold", color="#8E6BB8", va="center")
+    ap.text(0.78, 0.30, "━ ADAS の向き", fontsize=9, weight="bold", color=BLUE, va="center")
+    ap.text(0.78, 0.14, "━ 運転者の向き", fontsize=9, weight="bold", color=ORANGE, va="center")
+    sa_ = ec["scene_arrows"]
+
+    def stage_of(tt):
+        return max(k for k in range(len(ST)) if tt >= t_st[k] - 1e-9)
+
+    def draw(tt, end=False):
+        i = i0(tt); k = stage_of(tt); se = s_e[i]
+        cam_c = road_pt(np.array([se]), np.array([ec["camera_lat_m"]]))[0]
+        cam = SV.cam_frame(cam_c[0], cam_c[1], float(RD.heading(se)), P.z0)
+        ss = np.r_[np.arange(-12, 60, 1.0), np.arange(60, vw["view_ahead_m"], 5.0)] + se
+        z_ = 0 * ss
+        for pg_, (o1, o2) in ((shoulder, (edge_r - sh, edge_l + sh)), (asph, (edge_r, edge_l))):
+            A_, B_ = road_pt(ss, o2 + z_), road_pt(ss, o1 + z_); xy = SV.ground_poly(P, cam, A_[:, 0], A_[:, 1], B_[:, 0], B_[:, 1])
+            if xy is not None:
+                pg_.set_xy(xy)
+        for ln, o in zip(edges, (edge_r, edge_l)):
+            E = road_pt(ss, o + z_); ln.set_data(*SV.ground_line(P, cam, E[:, 0], E[:, 1]))
+        kd = int(np.floor((se - 12) / dp)); m_ = 0
+        for lane in range(1, nl):
+            for j in range(n_d):
+                s0_ = (kd + j) * dp; E = road_pt(np.array([s0_, s0_ + dl]), np.full(2, edge_r + lane * lw_))
+                dashes[m_].set_data(*SV.ground_line(P, cam, E[:, 0], E[:, 1], zmin=0.8)); m_ += 1
+        pp = vw["post_period_m"]; k1 = int(np.floor((se - 12) / pp)); m_ = 0
+        for j in range(len(posts) // 2):
+            s_ = (k1 + j) * pp
+            for o in (edge_l + sh + 1.5, edge_r - sh - 1.5):
+                Xp, zp = SV.to_cam(road_pt(np.array([s_]), np.array([o])), cam)
+                if zp[0] > 1:
+                    (xa, ya), (xb, yb) = P(Xp[0], zp[0], 0), P(Xp[0], zp[0], 1.1); posts[m_].set_data([xa, xb], [ya, yb])
+                else:
+                    posts[m_].set_data([], [])
+                m_ += 1
+        j0 = max(0, i - int(ec["trail_s"] * hz))
+        trail.set_data(*SV.ground_line(P, cam, xw[j0:i + 1], yw[j0:i + 1], zmin=0.3))
+        cxy = np.where(conf[j0:i + 1], 1.0, np.nan)
+        trail_cf.set_data(*SV.ground_line(P, cam, xw[j0:i + 1] * cxy, yw[j0:i + 1] * cxy, zmin=0.3)) if np.isfinite(cxy).sum() > 1 else trail_cf.set_data([], [])
+        Xe, ze = SV.to_cam(np.array([[xw[i], yw[i]]]), cam)
+        ego.update(SV.car_polys_yaw(P, ze[0], Xe[0], dpsi[i], vw, BLUE, False), 20)
+        lead_tx.set_visible(False)
+        for o, art, ipg, etx in zip(OB, oarts, iobj, est_tx):
+            al = o["alpha"][i]; etx.set_visible(False)
+            if not np.isfinite(o["s"][i]) or al <= 0.02:
+                art.update(SV.car_polys(P, 5.0, 0.0, vw, "#7D8A9C", False), 10, visible=False); ipg.set_visible(False); continue
+            q = road_pt(np.array([o["s"][i]]), np.array([o["lat"][i]])); Xo, zo = SV.to_cam(q, cam)
+            col = "#5B6B82" if (lead is not None and o["id"] == lead["id"]) else "#8A96A8"
+            vis = zo[0] > 1.0
+            art.update(SV.car_polys_yaw(P, zo[0], Xo[0], o["head"][i], vw, col, False) if vis else SV.car_polys(P, 5.0, 0.0, vw, col, False),
+                       20 - 0.02 * (zo[0] - ze[0]) - 2, visible=bool(vis), alpha=float(al))
+            ipg.set_xy(rect_pts(o["s"][i], o["lat"][i], o["head"][i])); ipg.set_facecolor(col); ipg.set_alpha(float(al)); ipg.set_visible(True)
+            if o["ext"][i] and vis and al > 0.2:
+                etx.set_position(P(Xo[0], zo[0] + Lc / 2, 1.7)); etx.set_alpha(min(1.0, al / ec["radar"]["extrap"]["alpha"])); etx.set_visible(True)
+            if lead is not None and o["id"] == lead["id"] and vis and al > 0.5 and not o["ext"][i]:
+                px_, py_ = P(Xo[0] + Wc / 2 + 0.3, zo[0] + Lc / 2, 0.9); lead_tx.set_position((px_, py_)); lead_tx.set_text(f"前の車 {o['vg'][i] * 3.6:.0f} km/h"); lead_tx.set_visible(True)
+                if MR:
+                    gap_tx.set_visible(bool(show_gap[i]))
+                    if show_gap[i]:
+                        gap_tx.set_position((px_, py_ + MR["gap_dy"]))                                       # 前の車の札の上 (下は自車の矢印)
+                        gap_tx.set_text(f"車間 {d_lead[i]:.0f} m・{d_lead[i] / max(v[i], 0.1):.1f} 秒")
+                        c_ = RED if conf[i] else NAVY; gap_tx.set_color(c_); gap_tx.get_bbox_patch().set_edgecolor(c_); gap_tx.get_bbox_patch().set_linewidth(2.0 if conf[i] else 1.0)
+        if MR and not lead_tx.get_visible():
+            gap_tx.set_visible(False)
+        ego_tx.set_text(f"自車 {v[i] * 3.6:.0f} km/h")
+        lka_on = req[i] > 0.5 and np.nan_to_num(D["lka"][i]) == 5
+        mode_tx.set_text("LKA 作動中" if lka_on else "LKA 停止"); mode_tx.get_bbox_patch().set_facecolor(BLUE if lka_on else STEEL)
+        # 走行場面の矢印 (向きだけ。長さは一定) と対立の札
+        sa = np.sign(cmd[i]) if (req[i] > 0.5 and abs(cmd[i]) >= ec["dir_min_cmd"]) else 0
+        sd = np.sign(drv[i]) if abs(drv[i]) >= ec["dir_min_drv"] else 0
+        cf = bool(conf[i])
+        if scene_arr[0]:
+            for a_ in scene_arr[0]:
+                a_.remove()
+        scene_arr[0] = []
+        xc, yc_ = P(Xe[0], ze[0] + Lc / 2, 1.6); hl = sa_["len"] / 2
+        for row, (sg, col, nm) in enumerate(((sd, ORANGE, "運転者"), (sa, BLUE, "ADAS"))):
+            if not sg:
+                continue
+            yy = yc_ + sa_["dy0"] + row * sa_["dy"]; x_tip, x_tail = xc - sg * hl, xc + sg * hl         # 左 (+) は画面の左
+            lwa = sa_["lw_on"] if cf else sa_["lw_off"]; alp = 1.0 if cf else sa_["alpha_off"]
+            scene_arr[0].append(ax.annotate("", xy=(x_tip, yy), xytext=(x_tail, yy), zorder=32,
+                                            arrowprops=dict(arrowstyle="-|>", color=col, lw=lwa, alpha=alp, mutation_scale=12 + 2.5 * lwa, shrinkA=0, shrinkB=0)))
+            scene_arr[0].append(ax.text(x_tail + sg * 0.012, yy, nm, ha="left" if sg > 0 else "right", va="center", fontsize=11 if cf else 10, weight="bold",
+                                        color=col, alpha=alp, zorder=32, bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.8 * alp)))
+        cf_badge.set_visible(cf)
+        if cf:
+            cf_badge.set_position(P(Xe[0] + Wc / 2 + 0.4, ze[0] + Lc / 2, 0.7))
+        if MR:   # 想定の軌跡 (模式): 窓の始めから今までの線と、今の位置の枠 (実測の自車は動かさない)
+            fd = MR["ghost_fade_s"]
+            for n_, (lat_r, m_r, GW, gl, gb, gt) in enumerate(GH):
+                w_ = np.flatnonzero(m_r); on = bool(m_r[i])
+                if not on:
+                    gl.set_data([], []); gb.set_data([], []); gt.set_visible(False); continue
+                a0_ = float(np.clip((tt - t[w_[0]]) / fd, 0, 1) * (np.clip((t[w_[-1]] - tt) / fd, 0, 1) if n_ == 0 else 1.0))
+                gl.set_data(*SV.ground_line(P, cam, GW[w_[0]:i + 1, 0], GW[w_[0]:i + 1, 1], zmin=0.3)); gl.set_alpha(MR["ghost_alpha"] * a0_)
+                c4 = rect_pts(s_e[i], lat_r[i], dpsi[i]); Xg, zg = SV.to_cam(road_pt(c4[:, 0], c4[:, 1]), cam)
+                lo4 = [P(Xg[q_], zg[q_], 0) for q_ in range(4)]; up4 = [P(Xg[q_], zg[q_], MR["ghost_h_m"]) for q_ in range(4)]
+                xs_, ys_ = [], []
+                for ring in (lo4, up4):
+                    for q_ in range(5):
+                        xs_.append(ring[q_ % 4][0]); ys_.append(ring[q_ % 4][1])
+                    xs_.append(np.nan); ys_.append(np.nan)
+                for q_ in range(4):
+                    xs_ += [lo4[q_][0], up4[q_][0], np.nan]; ys_ += [lo4[q_][1], up4[q_][1], np.nan]
+                gb.set_data(xs_, ys_); gb.set_alpha(MR["ghost_alpha"] * a0_)
+                gx_, gy_ = P(float(np.max(Xg)) + MR["label_dx_m"], float(np.min(zg)), 0.0); gt.set_position((gx_, gy_ - MR["label_dy"])); gt.set_alpha(a0_)
+                gt.get_bbox_patch().set_alpha(0.9 * a0_); gt.set_visible(a0_ > 0.05)
+            # 舵角速度の最大・ヨーレートの正負の変化の札 (自車の左。該当の時刻から hold_s の間)
+            hs = MR["callout_hold_s"]; cx_, cy_ = P(Xe[0] - Wc / 2 - 0.4, ze[0] + Lc / 2, 0.7)
+            tr_, ty1, ty2 = vals["t_rate_absmax_s"], vals["t_yaw_max_s"], vals["t_yaw_min_s"]
+            items = []
+            if tr_ <= tt <= tr_ + hs:
+                items.append((0, MR["callout_rate"].format(rate=abs(vals["rate_absmax_deg_s"]))))
+            if ty1 <= tt <= ty2 + hs:
+                items.append((1, (MR["callout_yaw2"] if tt >= ty2 else MR["callout_yaw1"]).format(ymax=vals["yaw_max_deg_s"], ymin=vals["yaw_min_deg_s"])))
+            for c_ in co_tx:
+                c_.set_visible(False)
+            for row, (k_, txt) in enumerate(items):
+                co_tx[k_].set_text(txt); co_tx[k_].set_position((cx_, cy_ + row * MR["callout_dy"])); co_tx[k_].set_visible(True)
+        # 俯瞰
+        set_win(se - ir["ego_frac"] * span_f, span_f)                                                   # 自車を追う窓
+        itrail.set_data(s_e[:i + 1], lat_e[:i + 1]); itrail_cf.set_data(np.where(conf[:i + 1], s_e[:i + 1], np.nan), lat_e[:i + 1])
+        iego.set_xy(rect_pts(se, lat_e[i], dpsi[i]))
+        for (lat_r, m_r, *_), il_ in zip(GH if MR else [], igh):
+            w_ = np.flatnonzero(m_r)
+            il_.set_data(s_e[w_[0]:i + 1], lat_r[w_[0]:i + 1]) if m_r[i] else il_.set_data([], [])
+        show_risk = tt >= t_st[3] - 1e-9 or end
+        ai.set_visible(not show_risk)
+        for a_ in rk_axes:
+            a_.set_visible(show_risk)
+        L.popup()
+        L.stage(k, f"{'①②③④'[k]} {ST[k]['title']}", SUB[k], end)
+        L.clock.set_text(f"t = {tt:+.2f} s")
+        pr.update(tt)
+        for c_ in curs:
+            c_.set_xdata([tt, tt])
+        if fills[0] is not None:
+            for f_ in fills[0]:
+                f_.remove()
+        w = (t <= tt + 1e-9) & conf
+        fills[0] = [a.fill_between(t, 0, 1, where=w, color=RED, alpha=0.14, lw=0, transform=a.get_xaxis_transform(), zorder=0.5) for a in tw[1:] + [A[0]]]
+        for (a_, b_), lb in zip(cr, cf_lab):
+            lb.set_visible(tt >= a_)
+        for x_, mk, tx in peaks:
+            mk.set_visible(tt >= x_); tx.set_visible(tt >= x_)
+        dname = {1: "左へ", -1: "右へ"}
+        if sa:
+            box_a.set_facecolor(BLUE); tx_a.set_color("white"); tx_a.set_text(f"ADAS 操舵指令\n{dname[sa]}")
+        else:
+            box_a.set_facecolor("#E9ECF1"); tx_a.set_color(BLUE); tx_a.set_text("ADAS 操舵指令\n小さい")
+        if sd:
+            box_d.set_facecolor(ORANGE); tx_d.set_color("white"); tx_d.set_text(f"運転者トルク\n{dname[sd]}")
+        else:
+            box_d.set_facecolor("#E9ECF1"); tx_d.set_color(MUTED); tx_d.set_text("運転者トルク\n小さい")
+        frame.set_visible(cf); cf_tx.set_visible(cf); st_tx.set_visible(not cf)
+        for grp in (wh, arr):
+            if grp[0]:
+                for a_ in grp[0]:
+                    a_.remove()
+        wh[0] = steering_wheel(aw, ang[i], RED if cf else NAVY)
+        arr[0] = []
+        lw2 = 6.0 if cf else 4.0
+        if sa:
+            arr[0] += rot_arrow(aw, 1.32, sa, BLUE, lw2, 50, 130)
+        if sd:
+            arr[0] += rot_arrow(aw, 1.72, sd, ORANGE, lw2, 50, 130)
+        ang_tx.set_text(f"舵角 {ang[i]:+.1f}°"); rate_tx.set_text(f"{rate[i]:+.0f} deg/s")
+        if end:
+            L.end_card(ec["end"]["head"], "\n".join(x.format(v=np.mean(vc), n=len(cr), tot=vals["conflict_total_s"], gap=KW["gap"], thw=KW["thw"]) for x in ec["end"]["lines"]), head_fs=ec["end"].get("head_fs"))
+
+    frames = SV.frame_schedule(V["fps"], lo, hi, ec["speed_segments"], {}, 0.0, ec["hold_start_s"], ec["hold_end_s"])
+    snaps = SV.encode_frames(fig, frames, draw, L.speed, V, out / f"{ec['out_name']}.mp4", ec["snaps"])
+    plt.close(fig)
+    for k_, im in snaps.items():
+        plt.imsave(out / SV.snap_name(k_), im)
+    vals.update(n_frames=len(frames), duration_s=round(len(frames) / V["fps"], 2), stage_titles=[s_["title"] for s_ in ST], stage_subtitles=SUB)
+    json.dump(vals, open(out / f"{ec['out_name']}_values.json", "w"), ensure_ascii=False, indent=1)
+    return vals
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--config", required=True); ap.add_argument("--event", required=True, choices=["steer_sat", "steer_sat_v2", "steer_sat_v3", "steer_sat_v4", "acc_limit", "acc_limit_v2", "acc_limit_v3", "acc_limit_v4", "acc_limit_v5", "acc_limit_v6", "device_stop", "device_stop_v2"])
+    ap = argparse.ArgumentParser(); ap.add_argument("--config", required=True); ap.add_argument("--event", required=True, choices=["steer_sat", "steer_sat_v2", "steer_sat_v3", "steer_sat_v4", "acc_limit", "acc_limit_v2", "acc_limit_v3", "acc_limit_v4", "acc_limit_v5", "acc_limit_v6", "device_stop", "device_stop_v2", "input_conflict_v1", "input_conflict_v2", "steer_conflict_v1", "steer_conflict_v2", "steer_conflict_v3"])
     ap.add_argument("--out", required=True); a = ap.parse_args()
     cfg = yaml.safe_load(open(REPO / a.config)); out = REPO / a.out; out.mkdir(parents=True, exist_ok=False)
-    vals = {"steer_sat": video_steer_sat, "steer_sat_v2": video_steer_sat_v2, "steer_sat_v3": video_steer_sat_v3, "steer_sat_v4": video_steer_sat_v4, "acc_limit": video_acc_limit, "acc_limit_v2": video_acc_limit_v2, "acc_limit_v3": video_acc_limit_v3, "acc_limit_v4": video_acc_limit_v4, "acc_limit_v5": video_acc_limit_v5, "acc_limit_v6": video_acc_limit_v5, "device_stop": video_device_stop, "device_stop_v2": video_device_stop_v2}[a.event](cfg, cfg[a.event], out)
+    vals = {"steer_sat": video_steer_sat, "steer_sat_v2": video_steer_sat_v2, "steer_sat_v3": video_steer_sat_v3, "steer_sat_v4": video_steer_sat_v4, "acc_limit": video_acc_limit, "acc_limit_v2": video_acc_limit_v2, "acc_limit_v3": video_acc_limit_v3, "acc_limit_v4": video_acc_limit_v4, "acc_limit_v5": video_acc_limit_v5, "acc_limit_v6": video_acc_limit_v5, "device_stop": video_device_stop, "device_stop_v2": video_device_stop_v2, "input_conflict_v1": video_input_conflict_v1, "input_conflict_v2": video_input_conflict_v1, "steer_conflict_v1": video_steer_conflict_v1, "steer_conflict_v2": video_steer_conflict_v2, "steer_conflict_v3": video_steer_conflict_v2}[a.event](cfg, cfg[a.event], out)
     print(json.dumps(vals, ensure_ascii=False))
 
 

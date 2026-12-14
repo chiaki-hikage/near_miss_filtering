@@ -193,3 +193,18 @@ def encode_frames(fig, frames, draw, after, V, path, snap_times):
 
 def snap_name(k):
     return "frame_end.png" if k == "end" else f"frame_{k:+.2f}.png".replace("+", "p").replace("-", "m")
+
+
+class _Yawed:
+    """Persp を包み、車の中心 (Xc, zc) のまわりに地面の上で dpsi [rad] (左 +) 回した点を投影する"""
+    def __init__(self, P, Xc, zc, dpsi):
+        self.P, self.Xc, self.zc, self.c, self.s = P, Xc, zc, np.cos(dpsi), np.sin(dpsi); self.cx = P.cx
+
+    def __call__(self, X, z, h=0.0):
+        dx, dz = np.asarray(X, float) - self.Xc, np.asarray(z, float) - self.zc
+        return self.P(self.Xc + dx * self.c - dz * self.s, self.zc + dx * self.s + dz * self.c, h)
+
+
+def car_polys_yaw(P, zr, X0, dpsi, vw, body, brake):
+    """car_polys と同じ車を、カメラの前の向きから dpsi [rad] (左 +) 回して描く"""
+    return car_polys(_Yawed(P, X0, zr + vw["car_len_m"] / 2, dpsi), zr, X0, vw, body, brake)
