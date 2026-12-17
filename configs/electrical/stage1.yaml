@@ -1,0 +1,128 @@
+# 電気・電子系の一次抽出の改善 (2026-12-16 ユーザーの承認: docs/electrical_full_plan.md §2)。scripts/electrical/stage1_screen.py
+# 一次抽出は速いスクリーニングだけ。詳しい物理の評価・全トラックの追跡・競合する原因の分析は二次抽出に回す。
+# 2 つの経路: 安全の余裕の経路 (現象の印 + その現象に合った余裕の指標) と、機能の異常・喪失の経路 (印 + 制御の機能の変化)。
+# TTC での一律の絞り込みはしない。rlog は読まない (P1 の特徴量 seg/*.npz と、既存の P2 の表だけ)。
+
+p1_dirs:                          # P1 と同じ形式の特徴量 (additional_extract.process の出力)。番号の重なりは seg で区別する
+  sample: out/electrical/20261211_r49_additional_p1_extract          # 標本 6,066 本 (segments.csv の file 列)
+  known_full:                     # 標本の外の既知の ACC の場面 (全量の r8 から。場面ごとの npz。捕捉の確認だけに使い、率の分母に入れない)
+    - out/electrical/20261211_r51_additional_p3_scenes/acc16
+    - out/electrical/20261216_r70_acc_rejudge/acc16
+screen_config: configs/electrical/additional_survey.yaml   # additional_screen.context_grid の格子・安全の文脈の設定 (p2) を使う
+lead_config_metrics: {smooth_s: 0.5, d0_m: 2.0, g_min_m: 0.5}  # configs/acc_handover の metrics と同じ値 (b の微分の前の平滑・余白)
+
+acc:
+  # ACC の減速の上限: 確認できた車種・制御だけに使う (ユーザーの条件 2026-12-16)
+  #   トヨタ: opendbc master の ACCEL_MIN = −3.5。データでも r8 の 20,524 窓の指令の最小がちょうど −3.5 (openpilot と純正の両方)
+  #   VW: opendbc の ACCEL_MIN = −3.5 は openpilot の送信 (acc_cmd_tx) にだけ使う。純正 ACC の上限は未確認なので、上限の項目を出さない
+  limit: {TOYOTA: -3.5}
+  limit_vw_openpilot: -3.5
+  cmd_limit_tol: 0.05             # 指令 ≤ 上限 + これを上限への到達とする
+  cmd_limit_persist_s: 0.2
+  need_thr: 3.5                   # 必要減速度がこの値 (上限の絶対値) 以上で、ACC で対応できない
+  need_near: 3.0                  # 境の近くの除外の一覧に出す下限
+  need_persist_s: 0.3             # 続いた時間 (跳びでの瞬間の値を除く。physics-reviewer M1)
+  need_brake_pre_s: 0.5           # または瞬間に need_thr を越え、越えの始まりの −pre 〜 +post s に運転者のブレーキが始まる
+  need_brake_post_s: 3.0          #   (越えが先のものに限る。physics-reviewer #4。継続 0.1 s でも S036 を拾えず印が 3 倍になったため)
+  active_lookback_s: 2.0          # ACC の作動中、またはこの時間以内に作動していた時刻を対象にする (解除の直前の場面を含めるため)
+  moving_kmh: 10.0
+  b_clean: {cap: 9.0, jump_m: 5.0, excl_s: 0.5, persist_s: 0.3}   # r70 の確かめと同じ値。跳びは距離だけ (番号の変化は使わない: S036 で本物の急減速を落としたため)
+  # 必要減速度は 3 つを出し、最大を印に使う (跳びの除去で本物の急減速を落とさないため、ユーザーの条件 2026-12-16):
+  #   a_req_clean: 跳びを除いた b、a_req_b0: 先行車を一定速とみなす (b に依らない)、a_req_raw: 除く前の b (印には使わず、除いた差を一覧に残す)
+  override:                       # 運転者のアクセルによる上書き (型 c)。制御の状態で見る
+    gas_persist_s: 0.3
+    brake_intent_cmd: -1.0        # アクセルの始まりの前 brake_intent_s の指令の最小がこれ以下 (ACC が減速しようとしていた)
+    brake_intent_s: 1.0
+    thw_max_s: 1.0                # トヨタ: 余裕の指標 (その間の車間時間の最小)。暫定 (S041 は最小 0.42 s)。1.5 s では 42 本、1.0 s で 26 本 (r74 の試し)
+    a_req_min: 2.0                #   または必要減速度がこれ以上
+    # 制御の状態: トヨタ CRUISE_ACTIVE = 1 のままアクセル (GAS_RELEASED = 0)。ACC_BRAKING (ACC がブレーキを使っているか) は列に残す
+    #             VW TSK_Status = 4 (accel_pedal_override、DBC の値の表)
+  cutin:                          # 割り込み (型 b の候補。応答の遅れの判定は二次)
+    d_drop_m: 5.0                 # 先行車の距離がこれ以上縮む跳び
+    d_drop_frac: 0.2              #   または 20 % 以上縮む (混んだ道の近い跳び。physics-reviewer #1)
+    id_pair_n: 2                  # 追跡の番号の変化と距離の縮みを ±この刻みで対にする。先行車なし (NaN) からの出現も割り込みの印にする
+    thw_new_max_s: 1.0            # 跳びの後の車間時間
+    post_s: 3.0                   # 跳びの後この時間の必要減速度 (a_req_clean と b0 の大きい方) の最大を余裕の指標にする
+    a_req_min: 2.0                # 暫定。割り込みの印 2,788 回の 95 % 点は 0.67 (r74 の試し)。R968 は 3.8
+    a_req_near: 1.5
+    min_kmh: 30.0
+  merge_gap_s: 3.0                # 同じ項目の印がこれ以内なら 1 つの事象にまとめる
+  vw_tsk: {active: [3, 4], override: [4], fault: [6, 7]}   # DBC の VAL_ 288 TSK_Status
+
+function_change:                  # 制御の機能の変化 (機能の経路)。運転者の操作で説明できないもの
+  explain_s: 1.0                  # この時間内のブレーキ・アクセル・キャンセルの操作があれば、運転者の操作による解除とする
+  kinds: [acc_off_unexplained, acc_fault, lka_fault, op_disallow]
+  lka_tmp_fault: [25, 9]          # additional_survey.yaml p2.conflict.lka_tmp_fault と同じ (トヨタの LKA_STATE)
+  window_s: [0.0, 2.0]            # 電圧・負荷の印の後この時間 (片側) の機能の変化を「機能の経路」とする (前の時刻は原因になりえない。physics-reviewer #5)
+
+# 既存の P2 (r50) などの表に当てる規則。query は pandas の query
+p2_dir: out/electrical/20261211_r50_additional_p2_screen
+tables:
+  - {id: conflict, type: c, path: margin, file: conflict_events.csv, base: "make == 'TOYOTA' and dur_s >= 0.3",
+     rule: "sc_ay_max >= 3.0 or sc_rate_max >= 200 or post_reversals_2s >= 2", score: sc_ay_max, near: "sc_ay_max >= 2.4 or sc_rate_max >= 160",
+     note: "操舵に合った余裕の指標 (|横加速度|・舵角の速さ・後の切り返し)。TTC・前後の必要減速度は使わない"}
+  - {id: reversal_steer, type: c, path: margin, file: reversal_events.csv, base: "reversed == 1 and axis == 'steer'",
+     rule: "sc_ay_max >= 3.0 or sc_rate_max >= 200", score: sc_ay_max, near: "sc_ay_max >= 2.4 or sc_rate_max >= 160"}
+  - {id: reversal_long, type: c, path: margin, file: reversal_events.csv, base: "reversed == 1 and axis != 'steer'",
+     rule: "sc_a_req_max >= 3.0 or sc_decel_max >= 3.0", score: sc_a_req_max, near: "sc_a_req_max >= 2.4 or sc_decel_max >= 2.4",
+     note: "前後の反転は前後の指標 (b = 0 の必要減速度・減速)"}
+  - {id: req_lka, type: b, path: function, file: req_events.csv, base: "spd_kmh >= 10",
+     rule: "lka_tmp_fault_2s == 1", score: count, near: "count >= 2",
+     note: "操舵の要求の切れの繰り返しのうち、LKA の一時的な故障を伴うもの"}
+  - {id: bus_load, type: a, path: function, file: bus_events.csv, base: "spd_kmh >= 10",
+     rule: "fchg == 1", score: ratio_max, near: "chg_ca == 1 or chg_lka == 1 or chg_op == 1",
+     note: "負荷のスパイク + 運転者で説明できない機能の変化 (印の後 window_s)"}
+  - {id: volt_dip, type: a, path: function, file: volt_act_scored.csv, base: "dip_gt_ctrl95 == True",
+     rule: "fchg == 1", score: dip_mv, near: "dip_excess > 0 and moving == True"}
+  - {id: volt_spike, type: a, path: function, file: volt_spikes.csv, base: "k >= 4",
+     rule: "fchg == 1", score: k, near: "k >= 14.4"}
+  - {id: vw_pgen, type: a, path: function, file: vw_pgen.csv, base: "spd_kmh >= 0",
+     rule: "fchg == 1", score: dp_w, near: "dp_w > 0"}
+  - {id: driver_rep, type: x, path: margin, file: drv_events.csv, base: "spd_kmh >= 10",
+     rule: "sc_flag_any == 1", score: count, near: "count >= 2", note: "電気・電子系の件数に入れない (参考に数える)"}
+other_tables:
+  sat_steer:   {type: b, path: margin, file: out/electrical/20261209_r27_transient_margin_survey/events_moving.csv, base: "kind == 'sat_steer_cmd'",
+                rule: "abs(drv) >= 200 or abs(ay) >= 3.0", near: "abs(drv) >= 150 or abs(ay) >= 2.4",
+                note: "操舵の指令の飽和 + 操舵の余裕の指標 (運転者のトルク・|横加速度|、対立と同じ閾値)。文脈なしでは 49 回・38 本"}
+  can_loss:    {type: a, path: function, file: out/electrical/20261215_r64_can_comm_review/episodes_review.csv, base: "moving == True and edge == False and L2_clean == True",
+                rule: "L4 == L4", near: "L4 != L4",
+                note: "診断・送信のモードを除いた欠落 (L2clean) + 制御の変化 (L4: 欠落の後の ACC の解除・故障・操舵の要求の切れ)。L2clean だけは境の近く (116 エピソード中 99)"}
+dropped:                          # 一次抽出から外す項目と理由
+  txlost: "dos の本の 99.8 % で増える計数で、事象を絞れない。二次の属性 (欠落の本の panda の計数) に回す"
+  volt_spike_raw: "電圧のスパイクは tres の本の 53 % にあり、機能の変化の無いものは一次で落とす (機能の経路だけ残す)"
+
+known_cases:                      # 捕捉の確認 (同じ本で、場面の時刻 ±match_s に印があるか)
+  match_s: 8.0
+  classes: out/electrical/20261211_r52_additional_p3_final/final_classes.csv
+  scenes: out/electrical/20261211_r51_additional_p3_scenes/scenes_judged.csv
+  r8_scenes: out/acc_handover/20261208_r8_full_metrics/candidate_scenes.csv
+  extra:                          # r52 の後に決めた分類 (2026-12-16 のユーザーの決定)
+    - {scene_id: R12007, class: 有力, r8: 12007, note: "r70。型 b"}
+    - {scene_id: R968, class: 有力候補, r8: 968, note: "r70。型 b、認識できた時点と制動の始まりの関係を確かめてから最終の判定"}
+    - {scene_id: R5190, class: 再評価中, r8: 5190}
+    - {scene_id: R2112, class: 判定不能, r8: 2112}
+    - {scene_id: OCTAVIA, class: 潜在的リスク, seg: 01fc7e1ccd2e003a/000000e6--2d06199b6f/1, t: 10.9, note: "r69 の ACC の欠落 10.82〜10.96 s・故障 10.96〜12.92 s"}
+    - {scene_id: C01, class: 判定不能, seg: 4898f47c10de768f/00000005--ffbacc17b2/123, t: 15.5}
+
+miss_check:                       # 除外のデータの層別の無作為の確認 (2026-12-16 のユーザーの承認: 6 層・各 59 件)。scripts/electrical/miss_check.py
+  n_per_stratum: 59               # 0 件のときの 95 % の上限 5 % (1 − 0.05^(1/59))
+  seed: 0
+  stage1_run: out/electrical/20261216_r74_stage1_screen
+  cover_s: 8.0                    # 独立の指標の事象が、同じ本の ±この時間に一次の候補 (a・b・c) があれば「一次で拾えている」
+  unit_window_s: 5.0              # 事象の層の確認の範囲 (事象の時刻 ±この時間)
+  # 一次と別の指標 (緩い条件・レーダーを使わないもの・一次に無い現象)。値は暫定で、見逃しの探索だけに使う (一次の閾値ではない)
+  alt:
+    hard_decel:  {decel: 4.0, persist_s: 0.3, min_kmh: 20}        # 自車の減速 (車速の微分。レーダーを使わない)
+    ttc_any:     {ttc_s: 2.0, persist_s: 0.5, min_kmh: 20, resp_decel: 3.0}   # 止まった物も含む先行車 (lead_any) の TTC が続き、±3 s に運転者のブレーキか減速 ≥ resp_decel。
+                                                                  #   一次は動く先行車だけ。応答の条件なしでは高速の路側物・頭上の物が多い (300 本の試しで 70 件中 2 件だけが減速・ブレーキあり)
+    ttc_trk:     {ttc_s: 2.0, persist_s: 0.5, min_kmh: 20}        # 動く先行車の TTC (一次の必要減速度と別の指標)
+    a_req_loose: {a_req: 2.5, persist_s: 0.3}                     # b = 0 の必要減速度の緩い条件 (一次は 3.5)
+    steer_dyn:   {ay: 4.0, rate: 300.0, min_kmh: 30, after_req_s: 2.0}   # 操舵の制御中 (または切れて 2 s 以内) の強い横の挙動
+    fchg_resp:   {min_kmh: 30, post_s: 3.0, decel: 2.0, ay: 3.0, drv: 150}  # 印に依らない機能の変化 + 後の挙動・運転者の操作
+    pcs:         {states: [3]}                                    # PCS の STATE (3 = emergency braking。toyota_scan.yaml の注記)
+    abs_esp:     {}                                               # ABS・VSC/ESP の作動の印
+  risk: {decel: 3.0, ay: 3.0, a_req: 3.0, thw_s: 0.6, ttc_s: 1.5}   # 余裕の低下 (事象の ±3 s のどれか)。covered でなく adas でこれを満たすものを詳細確認に回す
+                                  #   トヨタは openpilot の作動中は操舵の要求が常に 1 なので、adas はほぼ「openpilot の作動中」になる (全標本の試しで 221 件中 135 件が
+                                  #   機能の変化 + 普段の運転者のトルク)
+  adas_recent_s: 2.0              # ACC・操舵の制御・機能の変化がこの時間以内に無い事象は、電気・電子系の関与なし (型 x) として自動で外す
+  merge_s: 3.0

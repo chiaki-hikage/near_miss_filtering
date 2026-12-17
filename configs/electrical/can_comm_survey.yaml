@@ -1,0 +1,118 @@
+# CAN の通信の限界・異常の波及の調査 (docs/electrical_can_comm.md)。scripts/electrical/can_comm_extract.py・can_comm_screen.py
+# 2026-12-15 作成。閾値は結果を見る前に置いた値 (根拠を注記)。分布を見て直すときは、直した理由を文書に書く。
+segments_csv: out/electrical/20261209_r27_transient_margin_survey/segments.csv   # 標本 6,066 本 (r27・r49 と同じ)
+roots: {TOYOTA: raw_data/comma_car_segments/segments, VW: data/comma_car_segments_vw/segments}
+p1_dir: out/electrical/20261211_r49_additional_p1_extract     # 0.1 s ごとの panda の計数・ID ごとの数・制御の信号 (読み直さない)
+
+extract:
+  periodic:
+    min_frames: 20            # ID ごとの周期を測る最小のフレーム数
+    in_band_frac: 0.80        # 間隔が [0.5, 1.5]×中央値に入る割合がこれ以上を「周期送信」とみなす
+    min_period_s: 0.009       # 記録のまとまり (約 10 ms) より短い周期は、間隔の中央値が 0 になりうるので、数の率から周期を出す
+  logging_gap_s: 0.05         # can の記録 (約 10 ms ごと) の間がこれ以上なら「記録の途切れ」(r27 と同じ)
+  gap_keep_ratio: 3.0         # 周期のこの倍以上の間隔を、事象の候補としてすべて残す (判定は screen で)
+  gap_keep_min_s: 0.05        # かつ、この長さ以上 (記録のまとまりの 5 倍。10 ms の格子の揺れを越える)
+  jitter_q: [0.01, 0.05, 0.5, 0.95, 0.99]   # 間隔の分位を残す
+  srcs: [0, 1, 2, 128, 129, 130]            # 受信 0〜2、panda の送信の写し 128〜130 (転送を含む)
+
+screen:
+  extract_dir: out/electrical/20261215_r59_can_comm_extract
+  r27_events: out/electrical/20261209_r27_transient_margin_survey/events.csv
+  r27_kinds: [counter_skip, counter_repeat, checksum_bad]   # 受信のカウンタの飛び・重複、チェックサムの不一致 (r27 の定義)
+  bitrate: 500000               # canSpeed (全バス 500 kbps: 2026-12-15 の確認)
+  load_q: 0.999                 # 負荷の印: 同じ車両・同じバスの 0.1 s の使用率の 99.9% 点以上
+  load_ratio: 1.3               # かつ本の中央値の 1.3 倍以上 (予備調査 §2.2 の 1 s の窓と同じ比)
+  min_bus_util: 0.02            # 本の中央値がこれ未満のバスは比を出さない (ほとんど使われていないバス。physics-reviewer 推奨 #6 2026-12-11)
+  rxdiff_win: 10                # panda の受信の計数 − 記録のフレームの数を 10 bin (1 s) で足す。0.1 s ごとの差は境界の揺れで ±7 まで動くが打ち消し合う (2026-12-15、40 本で確認)
+  rxdiff_tol: 10                # 1 s の和の |差| がこれを越えたら記録の側の印 (1 s の受信 約 700〜1,200 の 1% 前後)
+  gap:
+    band_min: 0.8               # 周期送信とみなす (間隔の 80% 以上が [0.5, 1.5]×周期)
+    period_max_s: 1.0           # 周期 1 s 以下の ID だけ
+    k_main: 5                   # 欠けの判定: 間隔 ≥ 5×周期 (主)。周期 10 ms の ID では gap_keep_min_s 0.05 が効き、k=3 は実際には k=5 (physics-reviewer #8)
+    k_list: [3, 5, 10]          # 前もって固定し、全部を報告する (physics-reviewer #13)。10 は opendbc の stale (周期の 10 倍)
+  merge_s: 0.2                  # 印の bin を ±0.2 s でまとめて 1 つのエピソード
+  order_tol_s: 0.1              # L2→L4 の順序: L4 が最初の欠けの 0.1 s 前より後。L1e↔L2 は順序を条件にしない (ms で進むため。physics-reviewer #4)
+  bundle_tol_s: 0.02            # 欠けの始まりと長さがこの差以内の ID を 1 つの束 (送り手・転送の向きの単位。physics-reviewer #3)
+  rxstop_min_med: 50            # 本の中央値が 0.1 s あたり 50 フレーム以上のバスで受信が 0 なら「受信の停止」(L0b)
+  n_boot: 2000                  # 車両ごとの一括の bootstrap の回数
+  l0_window_s: 0.5              # エピソードの前後 0.5 s に記録の側の印があれば L0
+  l4_pre_s: 0.5                 # 制御の変化をエピソードの 0.5 s 前から
+  l4_post_s: 3.0                # 3 s 後まで見る (openpilot の stale は周期の 10 倍、safety の lagging は 1 s)
+  edge_s: 5.0                   # 本の始め・終わりの 5 s は文脈の印 (起動・切り替え)
+  min_speed_kmh: 10
+  n_random: 20
+  seed: 20261215
+  toyota_lka_fault: [25, 9]     # LKA_STATE の temporary_fault・temporary_fault2 (transient_margin_survey.yaml と同じ)
+  vw_hca_fault: [2, 4]          # EPS_HCA_Status fault・rejected (DBC の値の表)
+  vw_acc_fault: [6, 7]          # ACC_Status_ACC の可逆・不可逆の故障
+  vw_acc_active: [3, 4]         # ACC_AKTIV_regelt・ACC_OVERRIDE (これ以外へ変わったら解除)
+  vw_tsk_fault: [6, 7]          # TSK_Status temp_fault・perm_fault
+  save_bins: true
+
+jitter:                         # scripts/electrical/can_comm_jitter.py (優先度と記録の間隔の散らばり)
+  min_period_s: 0.02            # 記録のまとまり (10 ms) の 2 倍以上の周期の ID だけ (それ未満は間隔が 0 と 20 ms に分かれる)
+  max_period_s: 1.0
+
+rta:                            # scripts/electrical/can_comm_rta.py (最悪の応答時間の概算。physics-reviewer A #6)
+  cap_s: 1.0                    # 反復の打ち切り (応答時間がこれを越えたら発散とみなす)
+  report_ratio: 0.5             # 応答時間 / 周期 がこれを越えた ID を一覧に出す
+  exclude_diag_range: true       # periodic から review.diag_range (0x700〜0x7FF) を外す。r63 は false 相当 (0x770 が残った)。2026-12-16
+  cov_min: 0.5                  # periodic に入れる ID のカバー率 (件数×周期 / 区間で最長の ID の件数×周期) の下限。暫定 (起動時の診断の問い合わせ 0x7xx を除くため。r61 で 1880 は 21 フレームだけ)
+
+review:                         # scripts/electrical/can_comm_review.py (r60 のエピソードの見直し)
+  screen_dir: out/electrical/20261215_r60_can_comm_screen
+  diag_range: [0x700, 0x7FF]    # 11 bit の診断の要求・応答の範囲 (Toyota の 0x7DC・0x7D4・0x7E8 など)。周期の送信ではないので欠落に数えない
+  mode_tol_s: 0.005             # 途切れの長さが整数秒 ± 5 ms なら「整数秒の途切れ」
+  mode_frac: 0.5                # ID の途切れの半分以上が整数秒なら、送信のモードの切り替えとみなす (VW 2:0x126 は 76 %)。暫定
+  mode_min_gaps: 20             # その判定に要る途切れの数
+
+highload:                       # scripts/electrical/can_comm_highload.py (普段から使用率の高いバスでの優先度と散らばり)
+  bins: out/electrical/20261215_r60_can_comm_screen/bins.csv.gz
+  id_spread: out/electrical/20261215_r62_can_comm_jitter/id_spread.csv.gz
+  gaps: out/electrical/20261215_r60_can_comm_screen/gaps.csv.gz
+  hi_util: 0.7                  # 本の 0.1 s の使用率の中央値がこれ以上を「普段から高い」。暫定 (VW バス 1 で 19 本・4 台、中央値 0.79。他は 0.42)
+  period_min_list: [0.0, 0.05]  # 周期の下限 (0.05 s 以上は記録のまとまり 10 ms の影響が小さい)
+  min_ids: 10
+
+octavia:                        # scripts/electrical/can_comm_octavia.py (Octavia の事象の読み直し。docs/electrical_can_comm.md §4.2・§6)
+  label: "Octavia 01fc7e1ccd2e003a/000000e6--2d06199b6f/1"
+  rlog: data/comma_car_segments_vw/segments/01fc7e1ccd2e003a/000000e6--2d06199b6f/1/rlog.zst
+  dbc: data/opendbc/vw_mqb.dbc
+  window_s: [10.3, 11.5]        # ID ごとの欠けを数える窓
+  plot_s: [8.5, 13.0]
+  marks_s: [9.43, 10.73, 10.96]  # r60 の印 (エラー 9.43、エラーの急増 10.73、ACC の故障 10.96)
+  raster_ids: [[1, 290], [2, 290], [0, 290], [128, 290], [1, 279], [2, 279], [1, 302], [2, 302], [2, 568], [2, 826], [0, 253], [130, 253], [0, 257], [130, 257], [0, 288], [2, 294], [128, 294]]
+  signals:                      # additional_survey.yaml の vw と同じ定義。acc_*_1 と _0 を足した
+    speed_kmh:    {can_id: 253, src: [0], start_bit: 32, length: 16, factor: 0.01}
+    ax:           {can_id: 257, src: [0], start_bit: 24, length: 10, factor: 0.03125, offset: -16}
+    brake_bar:    {can_id: 262, src: [0], start_bit: 16, length: 10, factor: 0.3, offset: -30}
+    brake_driver: {can_id: 262, src: [0], start_bit: 26, length: 1}
+    gas_pct:      {can_id: 289, src: [0], start_bit: 12, length: 8, factor: 0.4}
+    tsk_status:   {can_id: 288, src: [0], start_bit: 24, length: 3}
+    hca_status:   {can_id: 159, src: [0], start_bit: 32, length: 4}
+    acc_status_0: {can_id: 290, src: [0], start_bit: 60, length: 3}
+    acc_status_1: {can_id: 290, src: [1], start_bit: 60, length: 3}
+    acc_status_2: {can_id: 290, src: [2], start_bit: 60, length: 3}
+    acc_cmd_1:    {can_id: 290, src: [1], start_bit: 24, length: 11, factor: 0.005, offset: -7.22}
+    acc_cmd_2:    {can_id: 290, src: [2], start_bit: 24, length: 11, factor: 0.005, offset: -7.22}
+    esp_active:   {can_id: 253, src: [0], start_bit: 61, length: 1}
+    abs_active:   {can_id: 253, src: [0], start_bit: 56, length: 1}
+
+toyota343:                      # scripts/electrical/can_comm_toyota343.py (0x343 の途切れと解除の順序)
+  candidates: out/electrical/20261215_r64_can_comm_review/candidates_L2clean_L4.csv
+  p1_dir: out/electrical/20261211_r49_additional_p1_extract
+  extract_dir: out/electrical/20261215_r59_can_comm_extract
+  win_s: [-2.0, 1.5]            # 途切れの始まりの前後で変化を探す窓
+
+octavia_fig:                    # scripts/electrical/can_comm_octavia_fig.py (Octavia の事象の時系列の図。報告用)
+  r66_dir: out/electrical/20261216_r66_can_comm_octavia   # pandaStates・信号は r66 の出力を読む。ID の到着は rlog (octavia.rlog) から読む
+  err_canstate: 0               # src 2 の区間 = canState0 (r66 summary.json の canstate_map、相関 0.999)
+  err_src: 2
+  acc_ids: [[290, ACC_06], [302, ACC_07], [279, ACC_10]]   # 到着を描く ID (src 2 = 送り手の区間)
+  gap_id: 290                   # 途絶の長さを測る ID (ACC_06、周期 20 ms)
+  gap_search_s: [10.5, 11.5]
+  status_sig: acc_status_2      # ACC_06 の ACC_Status_ACC (src 2)
+  status_labels: {2: "待機 (2)", 6: "故障 (6)"}     # data/opendbc/vw_mqb.dbc の VAL_
+  fault_value: 6
+  full_s: [9.8, 13.6]
+  zoom_s: [10.65, 11.25]

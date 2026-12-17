@@ -1,0 +1,52 @@
+# 電気・電子系の二次抽出 (自動の分類)。scripts/electrical/stage2_classify.py
+#   uv run python scripts/electrical/stage2_classify.py --config configs/electrical/stage2.yaml --stage1 out/electrical/<一次の run> --p1 out/electrical/<P1 の run> --out out/electrical/<run>
+# 区分の定義は docs/electrical_full_plan.md §1.6 (2026-12-16 のユーザーの承認): 現象・余裕の低下・因果を別々の列に出し、組み合わせで決める。
+#   有力: 現象 確認・余裕の低下 確認 (同じ物の上の続いた値、または運転者の回避)・因果 (時間の順序) 整合・競合する原因が主因でない
+#   有力候補: 上の 3 つが整合するが、余裕の低下か現象を直接は測れない (車線の位置が無い操舵・横の位置を確かめられない割り込み など)
+#   潜在的リスク: 機能の喪失・制限は確認、余裕の低下は無い
+#   参考: 現象と低下はあるが、主因が別 (運転者のアクセル・運転者が先に操作)。「仕様どおり」「危険度が低い」は理由にしない
+#   判定不能: 信号が足りず、3 つのどれかを決められない (VW の先行車の距離など)
+#   該当なし: 二次の確認で現象が確かめられない (追跡の誤り・路側物など)
+# 値はすべて暫定。危険度は別の列 (危険度は区分の理由にしない)
+screen_config: configs/electrical/additional_survey.yaml
+stage1_config: configs/electrical/stage1_v2.yaml
+lead_config: configs/acc_handover/toyota_scan.yaml
+
+scene:
+  dedup_s: 6.0                 # 同じ本でこの時間以内の候補は 1 つの場面にまとめる (同じ事象の重複計上を避ける)
+  pre_s: 5.0                   # 場面の範囲 (最初の候補の前・最後の候補の後)
+  post_s: 5.0
+  item_priority: [can_loss, fchg_acc_fault, bus_load, volt_dip, volt_spike, vw_pgen, req_lka, acc_cmd_limit, acc_need, acc_cutin, acc_static,
+                  vw_acc_decel, sat_steer, acc_override, conflict, reversal_long, reversal_steer]   # 主の項目 (場面の型を決める順)
+
+margin:                        # 余裕の低下の根拠 (どれか 1 つ。根拠の列はすべて残す)
+  ttc_s: 3.0                   # 同じ物の上で TTC ≤ この値が persist_s 続く (追跡の跳び ±0.5 s を除く。physics-reviewer M5・§1.5)
+  thw_s: 0.6                   # 車間時間 ≤ この値が persist_s 続く (R6: 1.0 s は普段の追従でもある)
+  persist_s: 0.5
+  jump_m: 5.0
+  jump_excl_s: 0.5
+  avoid_decel: 3.5             # 運転者のブレーキの後の減速の最大 (回避。ACC の上限 3.5 を越える制動)
+  ay: 4.0                      # 操舵の余裕: |横加速度| の最大 (車線の位置が無いので、有力ではなく有力候補の根拠)
+  drv: 300.0                   # 運転者のトルク (生の値)
+
+cause:
+  static_lead_s: 1.0              # acc_static: 前方の物を最初に検出して (距離の跳びなく続く区間の始まり) からこの時間以内に運転者が制動したら「運転者が先」(ACC が応じる時間が無い)。
+                                  #   2026-12-17。最初は TTC ≤ 3 s の時刻から数えたが、検出の時刻と違う (physics-reviewer 最終 重3)
+  gas_before_s: 2.0            # 現象の始まりの前この時間にアクセル (上書きの状態) → 競合する原因 (運転者)。上書きの項目は除く
+  driver_first_s: 0.3          # 運転者のブレーキが現象の始まりよりこの時間以上先 → 運転者が先 (現象の結果でない)
+  order_tol_s: 0.5             # 余裕の低下の始まりが現象の始まり − この時間より後なら、時間の順序は整合
+
+phen:
+  acc_cmd_limit_tol: 0.1       # 指令 ≤ −3.5 + これ を上限への到達とする
+  shortfall: 1.0               # 必要減速度 − (−指令) ≥ これ で ACC の応答の不足。止まった物 (要る減速 v²/2(d−2)) と割り込みにも使う (physics-reviewer 最終 要4・重2)
+  cutin_short_persist_s: 0.3   # 割り込みの後 3 s に応答の不足がこれだけ続けば ACC の不足 (有力)。無ければ他車が主因 (参考)
+  lane_half_m: 1.8             # 横の位置で車線の中とみる範囲 (lead の select と同じ。曲率の補正なし)
+  adj_lat_m: 1.8               # 割り込み: 跳びの 1 s 前に |横| > これ なら隣の車線から入った
+  cutin_hist_s: 1.0
+  path_lat_m: 1.0              # 止まった物: |横| ≤ これ を進路の上とみる
+  static_vabs_mps: 2.0         # 止まった物: |自車速 + 相対速度| ≤ これ
+  # static_acc_braked_cmd (−3.0 → −2.0) は 2026-12-17 にやめ、要る減速との差 (shortfall) で判定する (physics-reviewer 最終 要4)
+  curve_lat_unc_m: 0.9            # |y_curv| = |ヨー/v|·d²/2 がこれを超えると、進路の上かが不確か (有力にしない。要4)
+  override_release_cmd: -0.2   # 上書きの間の指令の最大がこれ以上 (ACC が指令を解いた) で、上書きの事実を確認
+  override_braking_cmd: -1.0   # 上書きの直前 1 s の ACC の指令の最小がこれ以下なら、ACC の制動を上書きで解いた (型 c の有力の条件の 1 つ。2026-12-17)
+  vw_stock_limit_cmd: -3.4     # VW: 純正 ACC の要求 (ACC_06/07 のバス 2) がこれ以下なら上限付近 (純正の下限は未確認なので「付近」まで)

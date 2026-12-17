@@ -1,0 +1,25 @@
+# 電気・電子系の全量の最終の集計 (scripts/electrical/full_final_summary.py)。2026-12-17
+runs:
+  p1: out/electrical/20261216_r77_full_p1_extract
+  stage1: out/electrical/20261217_r86_full_stage1_v21     # 一次 v2.1 (止まった物の TTC 3 s)。r82 は v2
+  stage2: out/electrical/20261217_r90_full_stage2_v21c    # 確定版の二次 (一次 v2.1 から。physics-reviewer の最終の確認の重1〜3・要4 を反映)。r83・r85・r87・r89 は使わない
+n_representative: 3
+denom_notes:                      # 分析できる本数の意味 (一次の item_rates の分母)
+  acc_need: トヨタの ACC の指令と先行車の距離がある本
+  acc_cutin: トヨタの ACC の指令と先行車の距離がある本
+  acc_static: トヨタの ACC の指令がある本 (前方の物の距離はトヨタだけ)
+  acc_cmd_limit: ACC の指令がある本 (VW は openpilot の指令)
+  acc_override: ACC の指令がある本
+  vw_acc_decel: VW で ACC の指令がある本 (先行車の距離が無い)
+  conflict: トヨタの本 (操舵の対立の表は トヨタだけ)
+  volt_dip: 電圧の比べられる本 (panda の電圧がある本)
+  volt_spike: 電圧の比べられる本
+  sat_steer: すべての本 (操舵の指令が無い本は 0 件)
+timing:                           # 実測の処理時間 (壁時計)。out/electrical/full_post_run.log、各 run の run.log
+  - {stage: P1 の特徴量 (rlog を読む、8 並列), run: r77, wall_min: 62, note: "21:34〜22:36。途中で 1 回止めて再開 (済んだ 739 本を飛ばした)"}
+  - {stage: 通信の特徴量 (rlog を読む、8 並列), run: r78, wall_min: 52, note: "22:36〜23:28"}
+  - {stage: P2 の走査 (npz、1 プロセス), run: r79, wall_min: 19.6, note: ""}
+  - {stage: 通信の一次・見直し (npz、1 プロセス), run: r80・r81, wall_min: 83.9, note: "見込みより長い"}
+  - {stage: 一次 v2.1 (npz + 表、1 プロセス), run: r86, wall_min: 8.5, note: "r82 (v2) も 8.5 分"}
+  - {stage: 二次 (場面ごと、1 プロセス), run: r90, wall_min: 0.22, note: "1,352 場面"}
+  - {stage: 標本の外の見逃しの確認 (閾値の固定・当てはめ・図), run: r84, wall_min: 8.5, note: ""}

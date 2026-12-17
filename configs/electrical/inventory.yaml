@@ -1,0 +1,42 @@
+# 電気・電子系の棚卸し (ユーザーの指定 2026-12-16、scripts/electrical/inventory_rates.py)
+# 既存の出力だけから、一次抽出の項目ごとの「候補を含む本の数 / 分析できた本の数」と、重複を除いた和集合を出す。再計算はしない。
+# type: a 電気・電子の異常、b 電子制御の限界・仕様、c 運転者と電子制御の対立、x 電気・電子系に由来しない (参考に数えるだけ)
+sample_segments: out/electrical/20261211_r49_additional_p1_extract/segments.csv   # 標本 6,066 本 (make・panda_type)
+full_counts: {TOYOTA: 35227, VW: 8457}
+items:
+  # ---- 標本 (6,066 本)
+  - {id: bus_load,   type: a, pop: sample, name: "CAN の負荷のスパイク (0.1 s)", file: out/electrical/20261211_r50_additional_p2_screen/bus_events.csv}
+  - {id: can_loss,   type: a, pop: sample, name: "CAN の欠落・エラー (エピソード、診断・送信のモードを除く前)", file: out/electrical/20261215_r64_can_comm_review/episodes_review.csv, query: "moving == True and edge == False"}
+  - {id: can_loss_clean, type: a, pop: sample, name: "CAN の欠落 (診断・送信のモードを除いた後)", file: out/electrical/20261215_r64_can_comm_review/episodes_review.csv, query: "moving == True and edge == False and L2_clean == True"}
+  - {id: can_loss_l4, type: a, pop: sample, stage: 2, name: "CAN の欠落 → 制御の変化 (r64 の候補 17 エピソード)", file: out/electrical/20261215_r64_can_comm_review/candidates_L2clean_L4.csv}
+  - {id: volt_dip,   type: a, pop: sample, name: "作動の前後の電圧の落ち込み (比較の 95% 点超え、tres・VW)", file: out/electrical/20261211_r50_additional_p2_screen/volt_act_scored.csv, query: "dip_gt_ctrl95 == True and panda_type == 'tres'", denom: tres}
+  - {id: volt_spike, type: a, pop: sample, name: "電圧のスパイク (tres・VW)", file: out/electrical/20261211_r50_additional_p2_screen/volt_spikes.csv, query: "panda_type == 'tres'", denom: tres}
+  - {id: vw_pgen,    type: a, pop: sample, name: "VW の発電の電力の急増", file: out/electrical/20261211_r50_additional_p2_screen/vw_pgen.csv, denom: VW}
+  - {id: txlost,     type: a, pop: sample, name: "panda の totalTxLostCnt の増加 (dos)", file: out/electrical/20261211_r50_additional_p2_screen/bus_txlost.csv, query: "lost > 0", denom: dos}
+  - {id: sat_steer,  type: b, pop: sample, name: "操舵の指令の上限への張り付き", file: out/electrical/20261209_r27_transient_margin_survey/events_moving.csv, query: "kind == 'sat_steer_cmd'", denom: TOYOTA}
+  - {id: sat_accel,  type: b, pop: sample, name: "ACC の減速の指令の上限への張り付き", file: out/electrical/20261209_r27_transient_margin_survey/events_moving.csv, query: "kind == 'sat_accel_cmd'", denom: TOYOTA}
+  - {id: steer_rate, type: b, pop: sample, name: "速い操舵 (EPS の保護に近い)", file: out/electrical/20261209_r27_transient_margin_survey/events_moving.csv, query: "kind == 'steer_rate_near_limit'", denom: TOYOTA}
+  - {id: req_repeat, type: b, pop: sample, name: "操舵の要求の切れの繰り返し・LKA の一時的な故障", file: out/electrical/20261211_r50_additional_p2_screen/req_events.csv}
+  - {id: conflict,   type: c, pop: sample, name: "ADAS と運転者の操舵の同時の対立 (トヨタ)", file: out/electrical/20261211_r50_additional_p2_screen/conflict_events.csv, query: "make == 'TOYOTA'", denom: TOYOTA}
+  - {id: reversal,   type: c, pop: sample, name: "ADAS の操作の直後の運転者の逆の操作 (前後・操舵)", file: out/electrical/20261211_r50_additional_p2_screen/reversal_events.csv, query: "reversed == 1"}
+  - {id: driver_rep, type: x, pop: sample, name: "運転者の操作の繰り返し (走行中)", file: out/electrical/20261211_r50_additional_p2_screen/drv_events.csv, query: "spd_kmh >= 10"}
+  # ---- 全量
+  - {id: acc_handover, type: b, pop: full, name: "ACC の解除の前後の制動不足 (トヨタ)", file: out/acc_handover/20261208_r8_full_metrics/candidate_scenes.csv, denom: TOYOTA}
+  - {id: pcs,        type: a, pop: full, name: "PCS の作動 (トヨタ)", file: out/electrical/20261208_r15_pcs_check/pcs_classified.csv, denom: TOYOTA}
+  - {id: acc_track,  type: b, pop: full, name: "ACC の指令への応答の不足 (トヨタ、運転者の操作の無い作動中)", file: out/electrical/20261208_r14_acc_tracking/deficits.csv, denom: TOYOTA}
+  - {id: autohold,   type: b, pop: full, name: "ブレーキ保持の解除 (VW、アクセルの前に動いた)", file: out/electrical/20261208_r18_autohold_check/autohold_classified.csv, denom: VW}
+
+# 一次抽出を絞る案の試算: 印 + 安全の文脈 (前後 3 s の sc_flag_any: TTC ≤ 3 s・必要減速度 ≥ 3・減速 ≥ 3・|横加速度| ≥ 3・舵角の速さ ≥ 200)
+# または制御の状態の変化 (chg_*)。既知の P3 の場面 (r52 final_classes) が残るかを、同じ本で場面の時刻 ±match_s の印の有無で見る
+tighten:
+  p2_dir: out/electrical/20261211_r50_additional_p2_screen
+  scenes: out/electrical/20261211_r51_additional_p3_scenes/scenes_judged.csv
+  classes: out/electrical/20261211_r52_additional_p3_final/final_classes.csv
+  match_s: 8.0
+  window_s: 16.0            # 時間の抽出率 = 印の数 × この窓 / 標本の時間 (1 本 60 s)
+  items:
+    - {id: bus_load, file: bus_events.csv}
+    - {id: req_repeat, file: req_events.csv}
+    - {id: conflict, file: conflict_events_scored.csv, query: "make == 'TOYOTA'"}
+    - {id: reversal, file: reversal_events.csv, query: "reversed == 1"}
+    - {id: driver_rep, file: drv_events.csv, query: "spd_kmh >= 10"}

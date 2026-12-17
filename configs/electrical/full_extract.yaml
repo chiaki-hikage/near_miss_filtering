@@ -1,0 +1,31 @@
+# 電気・電子系の全量 (43,684 本) の特徴量の抽出 (2026-12-16 のユーザーの指示: 全量の処理の後に rlog を読み直さないよう、
+# 取得できて未抽出の信号を今回足す)。標本 (r49) と同じ P1 の抽出に、次を足す。標本も同じ版で抽出し直し、全量と標本を混ぜない。
+#   uv run python scripts/electrical/additional_extract.py --config configs/electrical/full_extract.yaml --out out/electrical/<run> --part p --nparts 8
+# 土台: configs/electrical/additional_survey.yaml の P1 の設定 (信号・格子・先行車)。足した信号の DBC と、実際に流れるバスは下の注記。
+base_config: configs/electrical/additional_survey.yaml
+segments_csv: out/electrical/20261216_r72_full_segment_list/segments_full.csv   # 全量の一覧 (番号 = この一覧の行番号)
+store_tracks: true      # トヨタ: レーダーの全トラック (距離・横・相対速度、有効な標本だけ、元の周期)。二次で割り込みの横の位置・物体の同一性を見る (r75 と同じ)
+store_meta: true        # 本の情報 (panda の型・長さ・信号の数) を npz にも入れる (再開のときに一覧を戻すため)
+
+# バスは標本の npz の ID の計数で確かめた (2026-12-16。車種ごと 15 本): TSS2 は 643・836・1041 がバス 2、Prius はバス 0。467 はバス 0
+toyota_extra_add:
+  pcs_active_bus0: {can_id: 643, src: [0], start_bit: 41, length: 1}      # PRE_COLLISION PRECOLLISION_ACTIVE (DBC の注記 "set 0.5s before any braking")
+  pcs_active_cam:  {can_id: 643, src: [2], start_bit: 41, length: 1}
+  pcs_alarm_bus0:  {can_id: 836, src: [0], start_bit: 17, length: 1}      # PRE_COLLISION_2 PCSALM (toyota_scan.yaml と同じ)
+  pcs_alarm_cam:   {can_id: 836, src: [2], start_bit: 17, length: 1}
+  pcs_ibtrgr_bus0: {can_id: 836, src: [0], start_bit: 27, length: 1}      # PRE_COLLISION_2 IBTRGR (toyota_scan.yaml と同じ。意味は名前まで)
+  pcs_ibtrgr_cam:  {can_id: 836, src: [2], start_bit: 27, length: 1}
+  pcs_indicator_bus0: {can_id: 1041, src: [0], start_bit: 7, length: 2}   # PCS_HUD PCS_INDICATOR (VAL_: 0 Enabled、1 Turned Off By User、2 Faulted)
+  pcs_indicator_cam:  {can_id: 1041, src: [2], start_bit: 7, length: 2}
+  set_speed:       {can_id: 467, src: [0], start_bit: 23, length: 8}       # PCM_CRUISE_2 SET_SPEED (km/h。DBC の注記: 単位の換算は完全ではない)
+
+# VW (Intel)。262 はバス 0、780・302 はバス 2 (純正のレーダー側) と 128 (openpilot の送信)
+vw_add:
+  autohold:        {can_id: 262, src: [0], start_bit: 56, length: 1}      # ESP_05 ESP_Autohold_aktiv (vw_scan.yaml と同じ)
+  autohold_standby: {can_id: 262, src: [0], start_bit: 35, length: 1}     # ESP_05 ESP_Autohold_Standby
+  acc_rel_obj_2:   {can_id: 780, src: [2], start_bit: 46, length: 2}      # ACC_02 ACC_Relevantes_Objekt (VAL_: 0 消灯、1〜3 色。先行車の有無の表示。距離ではない)
+  acc_rel_obj_tx:  {can_id: 780, src: [128], start_bit: 46, length: 2}
+  acc_set_speed_2: {can_id: 780, src: [2], start_bit: 12, length: 10, factor: 0.32}   # ACC_Wunschgeschw_02 (km/h。1023 = 表示なし)
+  acc07_cmd_2:     {can_id: 302, src: [2], start_bit: 53, length: 11, factor: 0.005, offset: -7.22}   # ACC_07 ACC_Sollbeschleunigung_02 (純正)
+  acc07_cmd_tx:    {can_id: 302, src: [128], start_bit: 53, length: 11, factor: 0.005, offset: -7.22} # (openpilot の送信)
+  acc07_stop_2:    {can_id: 302, src: [2], start_bit: 23, length: 1}      # ACC_Anhalten (停止の要求)
