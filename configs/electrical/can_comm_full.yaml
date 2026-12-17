@@ -1,0 +1,14 @@
+# 電気・電子系の全量 (43,684 本) の通信の抽出と一次 (2026-12-16)。土台は標本の設定 (can_comm_survey.yaml) で、変える鍵だけを書く。
+#   抽出: uv run python scripts/electrical/can_comm_extract.py --config configs/electrical/can_comm_full.yaml --out out/electrical/<run> --part p --nparts 8
+# 標本との違い: カウンタの飛び・重複とチェックサムの不一致を、標本では r27 (rlog の別の走査、種類ごと・本ごとに 30 件までの間引きあり) から読んだ。
+# 全量では通信の抽出の中で同じ定義 (transient_margin_survey.py の comm_checks・toyota_checksum。DBC の COUNTER と sha256 も同じ) で数え、間引かない。
+base_config: configs/electrical/can_comm_survey.yaml
+segments_csv: out/electrical/20261216_r72_full_segment_list/segments_full.csv
+counter_events:
+  survey_config: configs/electrical/transient_margin_survey.yaml
+p1_dir: out/electrical/20261216_r77_full_p1_extract              # 全量の P1 (segments.csv は分割の記録をまとめたもの: merge_parts.py)
+screen:
+  extract_dir: out/electrical/20261216_r78_full_comm_extract
+  counter_source: extract       # カウンタの事象を通信の抽出の npz から読む (標本は r27 の events.csv)
+review:
+  screen_dir: out/electrical/20261216_r80_full_comm_screen          # 全量の通信の一次 (can_comm_screen.py の出力)

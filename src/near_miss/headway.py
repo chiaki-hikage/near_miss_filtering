@@ -80,3 +80,38 @@ def required_decel(v_ego: np.ndarray, v_rel: np.ndarray, d: np.ndarray, b_lead: 
 def acc_limit(v_ego: np.ndarray, lo_v: float, lo_a: float, hi_v: float, hi_a: float) -> np.ndarray:
     """車速に応じた ACC の減速の上限の目安 (lo_v 以下で lo_a、hi_v 以上で hi_a、間は直線)。値は設定で与える。"""
     return np.interp(np.asarray(v_ego, float), [lo_v, hi_v], [lo_a, hi_a])
+
+
+def required_decel_tau(v_e, v_rel, d, b, d0: float, tau: float) -> np.ndarray:
+    """required_decel に応答の遅れ τ を足した必要減速度 (physics-reviewer 2026-12-16 の式。τ = 0 で required_decel と同じ場合分け)。
+
+    遅れ τ の間、自車は今の速さのまま、先行車は減速 b を続けるとして、残りの間隔と速さの差から a1・a2 を出す。g ≤ 0.5 m では値を出さない。
+    scripts/electrical/acc_rejudge_checks.py の areq_tau と同じ式 (r70)。
+    """
+    with np.errstate(divide="ignore", invalid="ignore"):
+        vL = v_e + v_rel; g = d - d0 - (-v_rel) * tau - 0.5 * b * tau ** 2; vL2 = np.maximum(vL - b * tau, 0); dv = v_e - vL2
+        a1 = b + np.where(dv > 0, dv ** 2 / (2 * g), 0); a2 = v_e ** 2 / (2 * (g + vL2 ** 2 / (2 * np.maximum(b, 1e-3))))
+        tm = np.where(dv > 0, 2 * g / dv, np.inf); ts = np.where(b > 0.05, vL2 / b, np.inf)
+        a = np.where(b > 0.05, np.where((dv > 0) & (tm <= ts), a1, a2), np.where(dv > 0, dv ** 2 / (2 * g), 0))
+    return np.where((g <= 0.5) | ~np.isfinite(d), np.nan, a)
+
+
+def clean_lead_decel(b: np.ndarray, d: np.ndarray, lead_id: np.ndarray | None, hz: float, cap: float, jump_m: float,
+                     excl_s: float, persist_s: float) -> np.ndarray:
+    """先行車の減速 b から、追跡の切り替え (距離の跳び jump_m 超え、または追跡の番号の変化) の前後 excl_s を除き、
+    上限 cap を課し、persist_s の間続いた値 (窓の最小) だけを残す (physics-reviewer 2026-12-16 の M1)。
+
+    距離が連続のまま先行車が減速する場面 (本物の急減速) は、跳びが無いので除かれない。除いた時刻は NaN (0 とは別)。
+    """
+    b = np.clip(np.asarray(b, float).copy(), 0, cap)
+    e = int(round(excl_s * hz))
+    d = np.asarray(d, float)
+    jump = (np.abs(np.diff(d)) > jump_m) | (~np.isfinite(d[:-1]) & np.isfinite(d[1:]))   # 先行車なしからの出現も跳びとする
+    if lead_id is not None:
+        li = np.asarray(lead_id, float)
+        jump |= np.isfinite(li[1:]) & np.isfinite(li[:-1]) & (li[1:] != li[:-1])
+    for j in np.flatnonzero(jump):
+        b[max(j - e, 0):j + e + 2] = np.nan
+    nb = max(int(round(persist_s * hz)), 1)
+    import pandas as pd  # noqa: PLC0415  (この関数だけが使う)
+    return pd.Series(b).rolling(nb, center=True, min_periods=nb).min().to_numpy()

@@ -222,3 +222,33 @@ p3_final:
     thw_min_kmh: 40
     decel_min: 3.5            # 運転者・ACC の制動 (dv/dt) の最大
     ttc_obj_max: 3.0          # 物体の上で 0.5 s 続いた TTC (跳びの前後を除く)
+
+# ---------------------------------------------------------------- ACC の 4 場面の再評価 (ユーザーの指定 2026-12-16、scripts/electrical/acc_rejudge.py)
+# r8 の 24 場面のうち、12/8 に図で分類した 5190・12007 (上限での引き継ぎ) と 968・2112 (応答・解除の問題の可能性) を、
+# P3 と同じ処理 (p3_final.acc16 の分類・risk_basis の根拠・lead_check) で見直す。最終の件数には使わない (基準の見直しの前)
+acc_rejudge:
+  scenes: [5190, 12007, 968, 2112]   # r8 candidate_scenes.csv の先頭の列 (場面の番号)
+  override:                 # アクセルで ACC が実際に上書きされたかの材料 (判定はしない。列に残す)
+    win_pre_s: 5.0          # 運転者のブレーキの前のこの時間のアクセルの区間を見る
+    cmd_released: -0.1      # アクセル中の ACC の指令がこれ以上なら「指令が解かれた」(openpilot は上書き中に指令を 0 にする: S041 で確認)
+  cutin:                    # 先行車の距離の跳びが、割り込み・追跡の切り替え・物体の離脱のどれかの材料 (レーダーの全トラック)
+    track_window_s: [-6.0, 3.0]   # 運転者のブレーキの時刻から
+    lat_hist_s: [2.0, 1.0, 0.5]   # 跳びの後の物体の、跳びのこの秒数前の横の距離を見る
+# physics-reviewer (A) 2026-12-16 の M1・M3・M5 の確かめ (scripts/electrical/acc_rejudge_checks.py、出力は r70 に足す)
+acc_rejudge_checks:
+  b_cap: 9.0                # 先行車の減速 b の上限 (m/s²)
+  b_persist_s: 0.3          # b はこの時間続いた値 (窓の最小) だけを使う
+  jump_excl_s: 0.5          # 先行車の距離の跳び (p3.lead_check.jump_m 超え) の前後は b を使わない
+  variants: [[2.0, 0.0], [0.0, 0.0], [2.0, 0.5]]   # (d0 m, 応答の遅れ τ s)
+  far_m: 80.0               # これより遠い割り込みは判定不能 (レーダーの角度の誤差・曲率)
+
+# R968 の割り込みの物体の跳びの後の横の距離 (scripts/electrical/r968_lateral.py、physics-reviewer 2026-12-16 #2)
+r968_lateral:
+  scene: 968
+  r8_scenes: out/acc_handover/20261208_r8_full_metrics/candidate_scenes.csv
+  npz: out/electrical/20261216_r70_acc_rejudge/acc16/R968.npz
+  t_from: 45.0
+  t_to: 50.5
+  t_cut: 46.6               # 先行車の距離の跳び (30 → 5.8 m)
+  t_brake: 49.8             # 運転者のブレーキ
+  lane_half_m: 1.8          # p3.checks.lane_half_m と同じ

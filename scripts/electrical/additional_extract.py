@@ -15,6 +15,7 @@ ProcessPoolExecutor は使わない (Sandbox)。途中で止まっても、出�
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 import traceback
@@ -28,9 +29,10 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src")); sys.path.insert(0, str(REPO / "scripts"))
 from near_miss.io.rlog import load_schema, _decompress, complete_prefix, _payloads_to_u64, NS  # noqa: E402
+from near_miss import shard  # noqa: E402
 from near_miss.io.can_decode import extract_bits  # noqa: E402
 from electrical.vw_scan import le_bits  # noqa: E402
-from acc_handover.toyota_scan import lead_tracks  # noqa: E402
+from acc_handover.toyota_scan import lead_tracks, decode_src  # noqa: E402
 
 PANDA_SCALARS = ["voltage", "controlsAllowed", "safetyTxBlocked", "safetyRxInvalid", "rxBufferOverflow", "txBufferOverflow", "ignitionLine"]
 CS = ["totalRxCnt", "totalTxCnt", "totalFwdCnt", "totalTxLostCnt", "totalRxLostCnt", "totalErrorCnt", "canCoreResetCnt", "busOffCnt",
@@ -76,6 +78,40 @@ def decode(s, spec: dict, intel: bool):
     else:
         raw = extract_bits(s.u64[m], int(spec["start_bit"]), int(spec["length"]), bool(spec.get("signed", False))).astype(float)
     return s.t[m], raw * float(spec.get("factor", 1.0)) + float(spec.get("offset", 0.0))
+
+
+def load_cfg(path: Path) -> dict:
+    """設定を読む。base_config があれば、それを土台に toyota_extra_add・vw_add の信号と、ほかの鍵を足す (全量の抽出 2026-12-16)。"""
+    cfg = yaml.safe_load(open(path))
+    if "base_config" not in cfg:
+        return cfg
+    base = yaml.safe_load(open(REPO / cfg["base_config"]))
+    base["toyota_extra"] = {**base["toyota_extra"], **cfg.get("toyota_extra_add", {})}
+    base["vw"] = {**base["vw"], **cfg.get("vw_add", {})}
+    for k, v in cfg.items():
+        if k not in ("base_config", "toyota_extra_add", "vw_add"):
+            base[k] = v
+    return base
+
+
+def radar_tracks(s, rc, tf, t0):
+    """レーダーの全トラックの有効な標本 (元の周期)。二次で割り込みの横の位置・物体の同一性を見るため (r75 と同じ復号)。"""
+    can = SimpleNamespace(address=s.addr, src=s.src, payload_u64=s.u64, t=s.t)
+    T, K, D, L, V = [], [], [], [], []
+    for k in range(int(rc["track_count"])):
+        base = {"can_id": int(rc["track_first_id"]) + k, "src": [int(rc["bus"])]}
+        t, val = decode_src(can, {**base, **tf["valid"]})
+        if not t.size:
+            continue
+        _, d = decode_src(can, {**base, **tf["long_dist"]}); _, la = decode_src(can, {**base, **tf["lat_dist"]}); _, rv = decode_src(can, {**base, **tf["rel_speed"]})
+        ok = val > 0
+        T.append(t[ok]); K.append(np.full(ok.sum(), k)); D.append(d[ok]); L.append(la[ok]); V.append(rv[ok])
+    if not T:
+        return {}
+    o = np.argsort(np.concatenate(T), kind="stable")
+    return {"trk_t": (np.concatenate(T)[o] - t0).astype(np.float32), "trk_k": np.concatenate(K)[o].astype(np.int8),
+            "trk_d": np.concatenate(D)[o].astype(np.float32), "trk_lat": np.concatenate(L)[o].astype(np.float32),
+            "trk_v": np.concatenate(V)[o].astype(np.float32)}
 
 
 def toyota_specs(cfg, survey):
@@ -146,8 +182,12 @@ def process(seg: str, make: str, key: str, root: Path, specs: dict, cfg, lead_cf
         out["lead_t0"] = np.float64(grid[0] - t0) if grid.size else np.float64(0); out["lead_dt"] = np.float64(1.0 / hz)
         for k, v in L.items():
             out[k] = np.asarray(v, np.float32)
+        if cfg.get("store_tracks"):
+            out.update(radar_tracks(s, lead_cfg["lead"]["radar"][key], lead_cfg["lead"]["track_fields"], t0))
     row = dict(status="ok", n_frames=int(s.t.size), n_panda=int(len(P)), dur_s=float(s.t[-1] - s.t[0]), **s.meta)
     row.update({f"n_{k}": v for k, v in nsig.items()})
+    if cfg.get("store_meta"):     # 再開のときに本の情報 (panda の型・長さ・信号の数) を npz から戻せるように
+        out["meta_json"] = np.array(json.dumps(row))
     return row, out
 
 
@@ -156,11 +196,12 @@ def main():
     ap.add_argument("--config", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=int, default=0, help="試しの本数 (0 で全部)")
+    shard.add_args(ap)
     a = ap.parse_args()
-    cfg = yaml.safe_load(open(REPO / a.config))
+    cfg = load_cfg(REPO / a.config)
     survey = yaml.safe_load(open(REPO / cfg["survey_config"]))
     lead_cfg = yaml.safe_load(open(REPO / cfg["lead_config"]))   # lead_tracks は lead と grid_hz を読む
-    segs = pd.read_csv(REPO / cfg["segments_csv"], low_memory=False)[["make", "key", "dongle", "seg"]]
+    segs = shard.select(REPO, cfg["segments_csv"], a); sfx = shard.suffix(a)
     if a.limit:
         segs = pd.concat([segs[segs.make == "TOYOTA"].head(a.limit), segs[segs.make == "VW"].head(max(1, a.limit // 4))])
     out = REPO / a.out
@@ -169,12 +210,20 @@ def main():
     specs = {"TOYOTA": toyota_specs(cfg, survey), "VW": cfg["vw"]}
     roots = {"TOYOTA": REPO / survey["sample"]["toyota_root"], "VW": REPO / survey["sample"]["vw_root"]}
     rows, t_start = [], time.time()
-    log = open(out / "progress.log", "a")
-    for i, r in enumerate(segs.itertuples(index=False)):
+    log = open(out / f"progress{sfx}.log", "a")
+    prev = shard.previous_rows(out / f"segments{sfx}.csv")
+    for k, r in enumerate(segs.itertuples(index=False)):
+        i = r.idx
         f = out / "seg" / f"{i:05d}.npz"
         base = dict(idx=i, make=r.make, key=r.key, dongle=r.dongle, seg=r.seg, file=f"seg/{i:05d}.npz")
         if f.exists():
-            rows.append(dict(base, status="ok_prev")); continue
+            if i in prev:
+                rows.append(prev[i]); continue
+            z = np.load(f)
+            meta = json.loads(str(z["meta_json"])) if "meta_json" in z.files else {}
+            rows.append(dict(base, **{**meta, "status": "ok_prev"})); continue
+        if i in prev and prev[i].get("status") == "no_can":
+            rows.append(prev[i]); continue
         t1 = time.time()
         try:
             res = process(r.seg, r.make, r.key, roots[r.make], specs[r.make], cfg, lead_cfg, schema)
@@ -182,16 +231,16 @@ def main():
                 rows.append(dict(base, **res))
             else:
                 row, arrs = res
-                np.savez_compressed(f, **arrs)
+                shard.atomic_savez(f, **arrs)
                 rows.append(dict(base, **row, read_s=round(time.time() - t1, 3)))
         except Exception as e:  # noqa: BLE001  本ごとの失敗は記録して続ける
             rows.append(dict(base, status=f"error: {type(e).__name__}: {e}"))
             traceback.print_exc(file=log)
-        if (i + 1) % 100 == 0 or i + 1 == len(segs):
+        if (k + 1) % 100 == 0 or k + 1 == len(segs):
             el = time.time() - t_start
-            print(f"{i + 1}/{len(segs)} {el / 60:.1f} min", file=log, flush=True)
-            pd.DataFrame(rows).to_csv(out / "segments.csv", index=False)
-    pd.DataFrame(rows).to_csv(out / "segments.csv", index=False)
+            print(f"{k + 1}/{len(segs)} {el / 60:.1f} min", file=log, flush=True)
+            shard.atomic_csv(pd.DataFrame(rows), out / f"segments{sfx}.csv")
+    shard.atomic_csv(pd.DataFrame(rows), out / f"segments{sfx}.csv")
     print(f"done {len(segs)} in {(time.time() - t_start) / 60:.1f} min", file=log, flush=True)
 
 

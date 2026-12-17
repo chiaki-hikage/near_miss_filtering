@@ -43,6 +43,6 @@
 | まとまり | 文書 |
 |---|---|
 | データセットの比較 | `datasets` |
-| 新しい現象の候補の調査 | `electrical_control_candidates` (電気・電子制御。HV・内燃機関車)、`electrical_transient_margin` (正常な範囲内の過渡的な余裕の低下。2026-12-09 に終了) |
+| 新しい現象の候補の調査 | `electrical_control_candidates` (電気・電子制御。HV・内燃機関車)、`electrical_transient_margin` (正常な範囲内の過渡的な余裕の低下。2026-12-09 に終了)、`electrical_additional_plan` (電気・電子系の追加調査、2026-12-11〜)、`electrical_can_comm` (CAN の通信容量の限界と連鎖的な波及、2026-12-15〜)、`electrical_full_plan` (判定基準・抽出方式の確認と全量分析、2026-12-16〜) |
 | 出力形式・API 連携 | `near_miss_canonical_schema`、`near_miss_api_data_spec`、`near_miss_api_response_draft`、`near_miss_data_inventory`、`io_spec` |
 | 環境・構成・運用 | `environment`、`project_structure`、`roadmap`、`claude_code_settings`、`ai_dev_audit` (構成の監査) |
