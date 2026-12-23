@@ -1,0 +1,14 @@
+# scripts/electrical/can_id_inventory.py (1 本の rlog の CAN の ID の一覧と、複数の src に出る ID の先後)
+# 2026-12-22 ユーザーの依頼 (Octavia の src 0・1・2 の全メッセージの一覧)
+target:
+  label: "Octavia 01fc7e1ccd2e003a/000000e6--2d06199b6f/1"
+  rlog: data/comma_car_segments_vw/segments/01fc7e1ccd2e003a/000000e6--2d06199b6f/1/rlog.zst
+  dbc: data/opendbc/vw_mqb.dbc
+rx_src: [0, 1, 2]          # 受信
+tx_src_min: 128            # これ以上は panda の送信の写し (128 + バス番号)
+match:
+  max_lag_s: 0.2           # 同じ ID・同じ中身 (DLC と 8 byte) のフレームを、この時間差まで対応づける (最短の周期 10 ms の 20 倍。転送の遅れ 0.1〜0.16 s を含む)
+  min_share: 0.9           # 先後の判定: 対応づいた組のうち、この割合以上が前のまとまりなら「先」、同じまとまりなら「同時」と書く
+forward:                   # panda の送信の写しの src: 元の受信の src (転送の経路。docs/electrical_can_comm.md §4・§6.2、r66)
+  128: 2
+  130: 0

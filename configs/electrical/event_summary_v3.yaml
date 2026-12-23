@@ -1,0 +1,86 @@
+# 電気・電子系の抽出対象イベントの表 (詳細版とプレゼン用)。scripts/electrical/event_summary_fill.py
+#   uv run python scripts/electrical/event_summary_fill.py --config configs/electrical/event_summary.yaml --out out/electrical/<run>
+# 第 2 版 (2026-12-17): ユーザーの採用した 9 点 (行の分け直し・範囲の区分・参考と判定不能の列・型 x の別枠・誤字) と、プレゼン用の 2 区分。
+#   第 1 版 (r92) は ref/electrical_event_summary.csv の行のまま埋めたもの。ref の表は書き換えない。
+# 第 3 版 (2026-12-18): 標本調査だった 4 行を全量にした (一次 v2.3・二次 v2.3。ユーザーの指示。輪速の不一致は除く)。電圧の行の範囲を tres の panda だけにした
+#   (VW の dos の panda も電圧が読めない。2026-12-18 に確認)。第 2 版の設定は out/electrical/20261217_r95_event_summary_v2/config_used_event_summary.yaml
+# 件数を更新するとき: stage1_run・stage2_run・status を新しい run に変えて、新しい run ID で出し直す (行の定義はそのまま)。
+#
+# 件数の定義:
+#   - 有力・有力候補・潜在的リスク・参考・判定不能・該当なし: 二次の場面数。場面の区分を決めた項目 (scenes.csv の item_cls) で行に割り当てる。
+#     1 場面は 1 行にだけ入るので、今回の全量の行の和は重複を除いた場面数に一致する (スクリプトで検査)
+#   - 安全余裕低下の候補 = 有力 + 有力候補 (プレゼン用。有力候補は安全余裕の低下を直接確認できていない事象を含む)
+#   - 一次の本数: その行の項目の印がある本。行どうしで重なる (合計の行は型 a・b・c の和集合)
+#   - 今回の全量以外の行: 値は文書・run から写したもの。区分の定義と範囲が今回と違うので合計に含めない。
+#     「見つからない」は 0、未評価・観測困難は空欄 (0 にしない。docs/electrical_additional_plan.md §1)
+status: "暫定 (2026-12-18。一次 r97・二次 r98 の自動の規則の区分。独立した AI の評価・人の確認・規則の最終精査の前)"
+stage1_run: out/electrical/20261218_r97_full_stage1_v23
+stage2_run: out/electrical/20261218_r98_full_stage2_v23
+classes: {有力: 有力, 有力候補: 有力候補, 潜在的リスク: 潜在的リスク, 参考: 参考, 判定不能: 判定不能, 該当なし: 該当なし}
+candidate_cols: [有力, 有力候補]     # 安全余裕低下の候補
+scope_kinds: [今回の全量, 過去の全量, 標本調査, 未評価, 観測困難]
+notes:   # プレゼン用の表の注記
+  - "暫定の結果。独立した評価・人の確認・判定規則の最終精査の後に件数を更新する"
+  - "安全余裕低下の候補 = 有力 + 有力候補。有力候補は、安全余裕の低下を直接確認できていない事象を含む (操舵系は車線の位置が記録に無い など)"
+  - "件数は二次の場面数 (1 場面は 1 行だけ)。自動の規則の区分で、人が確かめたヒヤリハットの件数ではない"
+  - "調査範囲: 今回の全量 = 43,683 本 (トヨタ 35,226・VW 8,457)。過去の全量・標本調査の行は、区分の定義と範囲が違うので合計に含めない"
+  - "未評価・観測困難は「—」(0 ではない。観測困難は起きなかったことを意味しない)"
+
+rows:
+  - {group: 制御切替・過渡応答, event: "ACCの応答不足 (割り込み・止まった物・必要減速度の不足)", kind: 今回の全量,
+     items: [acc_need, acc_cutin, acc_static, vw_acc_decel],
+     scope: "トヨタ: 先行車の距離あり 12,643 本・止まった物 16,341 本。VW: 先行車の距離が無く ACC 作動中 3,870 本で減速だけ (判定不能)"}
+  - {group: 制御切替・過渡応答, event: "ACCの指令への追従の遅れ", kind: 過去の全量, prior: {有力: 0, 有力候補: 0, 潜在的リスク: 0},
+     scope: "トヨタ全量の ACC 作動中 117.5 h", note: "不足 4 回はすべてアクセルを離した直後の過渡 (out/electrical/20261208_r14_acc_tracking)"}
+  - {group: 制御切替・過渡応答, event: "回生・摩擦制動の切替時の制動力低下", kind: 過去の全量, prior: {有力: 0, 有力候補: 0, 潜在的リスク: 0},
+     scope: "トヨタ HV 21,902 本の、25 km/h 以上から止まるまでの制動 2,994 区間。VW は ICE とみなし対象外",
+     note: "止まらない減速・ABS 中は見ていない (out/electrical/20261208_r9_hv_blend_dip)"}
+  - {group: 制御切替・過渡応答, event: "HVのエンジン始動・停止時の加減速変動", kind: 今回の全量, items: [engine_start],
+     scope: "トヨタ HV 21,901 本の始動・停止 8,704 回 (運転者の要求が一定・ブレーキなし)",
+     note: "揺れが比べる時刻の 99.5 % 点を超えた 53 回 (0.6 %。2 つの指標のどちらかなので偶然でも 1 % 弱は超える。r10 の標本と同じ水準)。前後の余裕の低下 (TTC ≤ 3 s・必要減速度 ≥ 3) を伴うものは 0 (r96・r97)。v2.2 までは標本調査 (r10)"}
+  - {group: 制御切替・過渡応答, event: "アイドリングストップ後の発進遅れ・再始動時の異常", kind: 過去の全量, prior: {有力: 0, 有力候補: 0, 潜在的リスク: 0},
+     scope: "VW 全量の発進 2,198 回・走行中の再始動 232 回", note: "out/electrical/20261208_r6_vw_summary、r12_vw_start_stop_check"}
+  - {group: 制御切替・過渡応答, event: "ブレーキ保持解除による意図しない発進", kind: 過去の全量, prior: {有力: 0, 有力候補: 0, 潜在的リスク: 0},
+     scope: "VW 全量の保持の終了 376 回 (トヨタは信号なし)", note: "勝手に外れた 0/376、95 % 上限 約 0.8 % (out/electrical/20261208_r18_autohold_check)"}
+  - {group: 制御限界・入力競合, event: "ACC減速指令の下限 (−3.5 m/s²) への到達", kind: 今回の全量, items: [acc_cmd_limit],
+     scope: "ACC の指令がある 20,014 本 (VW は openpilot の指令)"}
+  - {group: 制御限界・入力競合, event: "操舵指令の飽和", kind: 今回の全量, items: [sat_steer],
+     scope: "トヨタ・VW の全本", note: "車線の位置が無いので有力にならない (最大で有力候補)"}
+  - {group: 制御限界・入力競合, event: "ADASと運転者の入力の対立・反転 (前後)", kind: 今回の全量, items: [acc_override, reversal_long],
+     scope: "上書きは ACC の指令がある 20,211 本、反転は全本"}
+  - {group: 制御限界・入力競合, event: "ADASと運転者の入力の対立・反転 (操舵)", kind: 今回の全量, items: [conflict, reversal_steer],
+     scope: "同時の対立はトヨタ 35,226 本だけ、反転は全本", note: "車線の位置が無いので最大で有力候補。VW の対立は対象外 (見逃しの確認で 6 場面)"}
+  - {group: 制御限界・入力競合, event: "支援の一時停止・故障の印 (LKA・ACC)", kind: 今回の全量, items: [req_lka, fchg_acc_fault],
+     scope: "全本", note: "操舵の要求の切れの繰り返し・LKA の一時的な故障・ACC の故障の印への変化"}
+  - {group: 制御限界・入力競合, event: "EPSアシストの遅れ・速い操舵でのEPSの保護", kind: 未評価,
+     scope: "トヨタの標本 5,177 本で速い操舵 351 件を抽出しただけ", note: "影響の評価なし"}
+  - {group: 電源系, event: "アクチュエータ極限作動時の電圧ドロップ", kind: 今回の全量, items: [volt_dip],
+     scope: "電圧を比べられる 26,390 本 (tres の panda。dos の panda はトヨタ・VW とも電池の電圧として読めず除く)"}
+  - {group: 電源系, event: "瞬時の電圧スパイク", kind: 今回の全量, items: [volt_spike], scope: "電圧を比べられる 26,390 本 (tres の panda)"}
+  - {group: 電源系, event: "走行中の低電圧", kind: 今回の全量, items: [low_volt],
+     scope: "tres の panda 26,389 本",
+     note: "11.0 V 未満かつ本の中央値から 0.5 V 以上低い区間が 19 (8 本)。2 s 以内の車両の機能の変化は 0 (r96・r97)。電圧は panda の端子の値。v2.2 までは標本調査 (r16・r25)"}
+  - {group: 電源系, event: "オルタネータ発電電流の急増 (VW)", kind: 今回の全量, items: [vw_pgen],
+     scope: "VW 8,457 本 (発電の電力で代用)", note: "トヨタの発電電流・DC-DC の電流は観測困難 (信号なし)"}
+  - {group: 電源系, event: "0.1 s未満の電圧低下・HVの高電圧側の異常", kind: 観測困難,
+     scope: "電圧は 0.1 s ごと。高電圧側の信号が記録に無い"}
+  - {group: 信号・通信, event: "CANメッセージの欠落", kind: 今回の全量, items: [can_loss],
+     scope: "全本 (欠落 + 制御の変化)", note: "Octavia は潜在的リスクの 1 件"}
+  - {group: 信号・通信, event: "CAN送信周期のジッタ", kind: 観測困難, scope: "バス上の時刻が記録に無い"}
+  - {group: 信号・通信, event: "CANバス負荷の瞬時スパイク", kind: 今回の全量, items: [bus_load], scope: "全本"}
+  - {group: 信号・通信, event: "センサーの固着・冗長信号の不一致 (固着・舵角2系統)", kind: 今回の全量, items: [sensor_stuck, angle_pair],
+     scope: "固着 42,363 本 (トヨタ・VW)、舵角 2 系統はトヨタ 28,443 本 (Prius は EPS の舵角が無い)",
+     note: "固着 1 (低速の旋回で舵角を保ったもので説明がつく見込み。ADAS 非作動)、舵角 2 系統 0 (r96・r97)。輪速の不一致は全量の信号が無く、トヨタの標本 5,177 本で 2 回 (余裕の低下の証拠なし、r27) のまま"}
+  - {group: 信号・通信, event: "挙動センサの食い違い (横加速度とv·r・前後加速度2系統)", kind: 未評価,
+     scope: "トヨタの標本で 110 回・422 回を抽出しただけ"}
+  - {group: 制御干渉・誤作動, event: "ABS・VSCとADASの制御干渉", kind: 今回の全量, items: [abs_adas],
+     scope: "ABS・ESP の作動の信号がある 43,651 本",
+     note: "走行中の作動の立ち上がり 14 (トヨタ 1・VW 13) のうち ADAS の作動中 3。作動中の ACC の加速の指令・ACC と LKA の故障は 0 (r96・r97)。作動の件数が少なく、評価の範囲は狭い。トヨタの FVSCM は意味が未確認で使わない"}
+  - {group: 制御干渉・誤作動, event: "PCSの不要作動候補", kind: 過去の全量, prior: {有力: 0, 有力候補: 0, 潜在的リスク: 0, 参考: 4},
+     scope: "トヨタ全量の PCS の作動 37 回", note: "静止物の位置を通り過ぎた 4 回は参考 (映像が無い) (out/electrical/20261208_r22_pcs_pass_check)"}
+
+reference_rows:   # 参考調査 (別枠)。運転者の不安定操作は電気・電子系に由来しない型 x で、二次評価をしていない
+  - {group: 運転者の不安定操作, event: "ペダル・スイッチ操作の反復 (チャタリング)", kind: 標本調査, prior: {判定不能: 2},
+     scope: "トヨタの標本 5,177 本", note: "電気的な揺れの証拠なし。ブレーキの 6 場面のうち 2 は操作か揺れか判定不能 (out/electrical/20261211_r46_brake_chatter_pairs、r47)"}
+  - {group: 運転者の不安定操作, event: "アクセル・ブレーキの交互操作、急操舵", kind: 今回の全量 (一次のみ), items_x: [driver_rep],
+     scope: "全本の一次の印だけ (二次評価なし)", note: "標本の 38 場面の確認では有力 0。急操舵 (速い操舵) は未評価"}

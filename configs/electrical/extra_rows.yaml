@@ -1,0 +1,67 @@
+# 標本調査だった 4 行 (イベントの表) を全量 (r77 の npz) で数えるための事象の表 (2026-12-18 のユーザーの指示。輪速の不一致は除く)。
+#   uv run python scripts/electrical/extra_rows_screen.py --config configs/electrical/extra_rows.yaml --p1 out/electrical/20261216_r77_full_p1_extract --out out/electrical/<run>
+# rlog は読まない。指標・閾値は標本の調査と同じ定義を、r77 の信号 (元の周期) に当てる。標本の値から決めて、全量を見る前に固定する。
+# 出力の表は一次 (configs/electrical/stage1_v23.yaml の tables) の入力。一次の規則・経路は stage1_v23.yaml、二次の扱いは stage2_v23.yaml。
+#
+# 行と項目:
+#   HV のエンジン始動・停止時の加減速変動   → engine_start (型 b、余裕の経路)。標本 r10 (HV 2,400 本)
+#   走行中の低電圧                         → low_volt (型 a、機能の経路)。標本 r16・r25
+#   センサーの固着・冗長信号の不一致         → sensor_stuck・angle_pair (型 a、機能の経路)。標本 r27。輪速は r77 に無いので除く (ユーザーの指示)
+#   ABS・VSC と ADAS の制御干渉             → abs_adas (型 b、機能の経路)。標本 r27
+
+moving_kmh: 10.0
+edge_s: 1.0                       # 本の始めと終わりのこの時間は数えない (r27 と同じ。起動時の値・切れ目)
+
+engine_start:                     # configs/electrical/hv_engine_start.yaml (r10) と同じ定義。HV (FDRVREAL がある本) だけ
+  grid_hz: 20.0
+  min_speed_kmh: 10.0
+  window_s: [-3.0, 3.0]           # 前後にこの範囲の格子が無い切り替えは数えない (r10 と同じ)
+  eval_s: [-0.5, 1.5]             # 評価の区間 (切り替えから)
+  base_s: [-2.0, -0.5]            # 基準の区間
+  gas_steady_range: 0.05          # 評価と基準の区間でアクセル (GAS_PEDAL_HYBRID) の最大−最小がこれ以下 (運転者の要求が一定)
+  no_brake_n: 0.0                 # 摩擦ブレーキの力 (BRAKE_FORCE) がこれ以下
+  accel_smooth_s: 0.2
+  hp_window_s: 1.0                # 加速度の高域成分 = 加速度 − 1 s の中心の移動平均
+  max_hold_s: 0.6
+  controls_per_segment: 3         # 比べる時刻 (切り替えの前後 exclude_s の外、同じ条件)
+  controls_exclude_s: 3.0
+  seed: 7
+  control_quantile: 0.995         # 比べる時刻の分布のこの分位 (車種キーごと) を超えたら印 (r10 と同じ)
+  calibration_segments: out/electrical/20261208_r10_hv_engine_start   # 分位は r10 の標本の本 (shard_*/segments.csv) の比べる時刻だけで決める
+  # 印に使う固定の閾値 (2026-12-18、全量を見る前に決めた)。r10 の標本の本 2,105 本 (r77 にある本) の比べる時刻 (本ごとの乱数。2 回の実行で一致) の 99.5 % 点。
+  # r10 の値 (rlog から: 例 Corolla 1.98・14.4) と近い。physics-reviewer 重4 (実行のたびに変わらないよう設定に書く)
+  thresholds:
+    TOYOTA_COROLLA_TSS2:    {a_hp_ptp: 1.925, jerk_max: 14.606}
+    TOYOTA_HIGHLANDER_TSS2: {a_hp_ptp: 2.042, jerk_max: 13.353}
+    TOYOTA_PRIUS:           {a_hp_ptp: 1.897, jerk_max: 11.140}
+    TOYOTA_RAV4_TSS2:       {a_hp_ptp: 2.121, jerk_max: 14.306}
+
+low_volt:                         # panda の電圧 (10 Hz)。tres の panda だけ。dos の panda はトヨタ・VW とも電圧が約 0.2 V で電池の電圧として読めない
+                                  #   (r77 の各 20 本の中央値: dos 121〜242 mV、tres 11.6〜14.6 V。2026-12-18 に確認。plan §7.6 はトヨタだけと書いていた)
+  below_v: 11.0                   # 走行中にこれ未満 (r16 の dip_moving_v。暫定。測る位置は panda の端子で、電池の端子ではない)
+  rel_drop_v: 0.5                 # かつ、その本の走行中の中央値からこれ以上低い (絶対の値だけでは、測る位置の落ちで普段から低い本の水準を拾う。
+                                  #   physics-reviewer 2026-12-18 重1。0.5 V は暫定: 内部抵抗 5 mΩ × 100 A の桁)
+  min_s: 0.3                      # 続いた時間 (10 Hz で 3 点以上 = 端から端 0.2 s。dur_s は +0.1 s を足した値。1 点の跳びを除く)
+  merge_s: 2.0
+
+sensor:                           # transient_margin_survey.yaml の sensor (r27) と同じ値
+  min_kmh: 20.0
+  stuck_s: 3.0                    # 生の値がこの時間以上変わらず、関連する量が下の幅以上動いた
+  stuck_ref_range:                # 信号: [関連する量, 幅]。VW も同じ量で見る (VW は r27 で見ていない。全量で足した)
+    TOYOTA: {angle_37: [yaw, 5.0], angle_608: [yaw, 5.0], yaw: [angle_37, 20.0], ay: [yaw, 5.0]}
+    VW:     {angle: [yaw, 5.0], yaw: [angle, 20.0], ay_g: [yaw, 5.0]}
+  unpopulated_range: 0.0          # 本の走行中の全体でこの幅以下の信号は「埋まっていない」として見ない (Prius の 0x260 の舵角。r77 は初期化の印を持たない)
+  init_value: {angle_608: 0.0}    # 0x260 の舵角は初期化中にちょうど 0 を出す (r77 は初期化の印 STEER_ANGLE_INITIALIZING を持たない)。
+                                  #   本の始めから続くこの値の区間だけを、固着・不一致に使わない (途中で 0 になるのは故障の形として残す: physics-reviewer 重6)。
+                                  #   2026-12-18、r27 の標本の本 (r77) の試しで、0 のままの初期化中の 5 件が不一致の印になった (r27 は初期化の印で除いていた)
+  angle_pair_jump_deg: 10.0       # 舵角 2 系統 (0x25 と 0x260) の差の、本の中央値からのずれ (トヨタ)
+  angle_pair_tau_s: 0.04          # 許す差 = jump + |舵角の速さ| × tau (2 つのメッセージの時刻のずれ 20〜30 ms と格子の保持。physics-reviewer 重5)
+  angle_pair_min_s: 0.2
+  angle_pair_grid_hz: 50.0        # 2 つの舵角を同じ時刻に並べる格子 (保持 0.1 s)
+
+abs_adas:                         # ABS の作動の立ち上がりと、その時の ADAS の作動
+  signals: {TOYOTA: [abs], VW: [abs_active, esp_active]}   # トヨタ VSC1S07 FABS、VW ESP_21 の ABS・ESP の作動 (DBC の名前まで)。
+                                  #   トヨタの FVSCM (vsc_m) は意味が未確認 (docs/electrical_transient_margin.md §8.5) なので印に使わず、列に残す
+  adas_recent_s: 2.0              # この時間以内に ACC の作動・openpilot の操舵の要求・openpilot の許可のどれかがあれば「ADAS の作動中」
+  merge_s: 1.0
+  max_on_s: 5.0                   # 作動の区間の長さの上限 (この間の ADAS の指令を見る)

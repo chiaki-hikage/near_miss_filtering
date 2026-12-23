@@ -31,6 +31,8 @@ from electrical.stage1_screen import acc_grid  # noqa: E402
 RANK = ["有力", "有力候補", "参考", "潜在的リスク", "判定不能", "該当なし"]
 FUNC = {"can_loss", "fchg_acc_fault", "bus_load", "volt_dip", "volt_spike", "vw_pgen", "req_lka", "acc_cmd_limit"}
 CTYPE = {"acc_override", "conflict", "reversal_long", "reversal_steer"}
+MARGIN_X = set()    # v2.3: 設定の extra_items の kind: margin (現象 + 余裕。sat_steer と同じ区分。有力にしない)
+ITYPE = {}          # v2.3: 設定の extra_items の型
 
 
 def make_scenes(E, dedup_s, prio):
@@ -146,6 +148,8 @@ def phenomenon(r, G, T, S, P, hz, cfg1):
         return "確認", f"ACC の指令の下限への到達 (最小 {nmin(G['acc_cmd'][w]):.2f})", i0, True
     if it == "sat_steer":
         return "確認", "操舵の指令の上限への張り付き", i0, True
+    if it in MARGIN_X:
+        return "確認", "一次の印 (標本調査だった行の指標が閾値を超えた)", i0, True
     if it == "acc_need":
         cmd = G["acc_cmd"][w]; ast = G["a_star"][w]
         lim = nmin(cmd) <= -3.5 + P["acc_cmd_limit_tol"]
@@ -236,6 +240,8 @@ def classify(r, ph, M, C, hz):
         if ml or mt:
             return ("参考" if comp else ("有力" if ml else "有力候補")), True, comp
         return "潜在的リスク", False, comp
+    if it in MARGIN_X:      # v2.3: 前後の現象 (HV の揺れ) は前後の余裕だけを見る (横の重なりは機構の上で関係が無い: physics-reviewer 要3)
+        return (("参考" if comp else "有力候補") if ml else "潜在的リスク"), ml, comp
     if it == "sat_steer":
         return (("参考" if comp else "有力候補") if (mt or ml) else "潜在的リスク"), mt or ml, comp
     if it in ("conflict", "reversal_steer"):
@@ -266,6 +272,8 @@ def main():
         raise SystemExit(f"{out} が既にある")
     out.mkdir(parents=True)
     cfg1 = yaml.safe_load(open(REPO / cfg["stage1_config"])); cfg1["screen"] = yaml.safe_load(open(REPO / cfg["screen_config"]))
+    for k, X in cfg.get("extra_items", {}).items():     # v2.3: 標本調査だった行の項目 (無ければ v2.2 と同じ)
+        (FUNC if X["kind"] == "func" else MARGIN_X).add(k); ITYPE[k] = X["type"]
     hz = cfg1["screen"]["p2"]["grid_hz"]
     E = pd.read_csv(REPO / a.stage1 / "events_all.csv", low_memory=False); E = E[E["pop"] == a.pop]
     Sc = make_scenes(E, cfg["scene"]["dedup_s"], cfg["scene"]["item_priority"])
@@ -299,7 +307,7 @@ def main():
                 if it == "acc_static" and M["i_margin_static"] is not None:   # 止まった物への TTC を前後の余裕の根拠に足す
                     Mi = dict(M, margin_long=True, i_margin_long=min([x for x in (M["i_margin_long"], M["i_margin_static"]) if x is not None]))
                 cls, mflag, comp = classify(pd.Series(dict(ri._asdict(), gas_before=gas_before, driver_first=driver_first)), ph, Mi, Cc, hz)
-                typ = "b?" if it == "vw_acc_decel" else "b" if (it.startswith("acc") and it != "acc_override") or it in ("sat_steer", "req_lka") else "c" if it in CTYPE else "a"
+                typ = ITYPE[it] if it in ITYPE else "b?" if it == "vw_acc_decel" else "b" if (it.startswith("acc") and it != "acc_override") or it in ("sat_steer", "req_lka") else "c" if it in CTYPE else "a"
                 per.append(dict(item_cls=it, type_main=typ, phen=ph[0], phen_desc=ph[1], phen_direct=ph[3], t_phen=float(g[ip]), margin_found=mflag,
                                 cause_competing=" / ".join(comp), gas_before=gas_before, driver_first=driver_first, cls=cls,
                                 danger_spd_kmh=float(G["spd"][ip] * 3.6), rank=RANK.index(cls)))

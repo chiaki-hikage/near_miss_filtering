@@ -286,17 +286,18 @@ def pass_npz(cfg, segs, hz):
 
 
 # ---------------------------------------------------------------- 2. 既存の表に規則を当てる
-def near_fchg(E, F, win):
-    """各事象の ±win s に、同じ本の機能の変化があるか (fchg 列と、その種類)。"""
+def near_fchg(E, F, win, to_end=False):
+    """各事象の ±win s に、同じ本の機能の変化があるか (fchg 列と、その種類)。to_end (v2.3) なら、後ろの端を t_end + win[1] にする (長さのある事象)"""
     E = E.copy(); E["fchg"] = 0; E["fchg_kinds"] = ""
     if F.empty:
         return E
     by = {s: g for s, g in F.groupby("seg")}
-    for i, (s, t) in enumerate(zip(E.seg, E.t)):
+    te_ = E["t_end"] if (to_end and "t_end" in E) else E.t
+    for i, (s, t, te) in enumerate(zip(E.seg, E.t, te_)):
         g = by.get(s)
         if g is None:
             continue
-        m = ((g.t - t) >= win[0]) & ((g.t - t) <= win[1])
+        m = ((g.t - t) >= win[0]) & ((g.t - te) <= win[1])
         if m.any():
             E.iat[i, E.columns.get_loc("fchg")] = 1; E.iat[i, E.columns.get_loc("fchg_kinds")] = ",".join(sorted(set(g.kind[m])))
     return E
@@ -306,12 +307,13 @@ def table_items(cfg, F, pop="sample"):
     p2 = REPO / cfg["p2_dir"]; out, tim = [], []
     for T in cfg["tables"]:
         t0 = time.perf_counter()
-        try:
-            E = pd.read_csv(p2 / T["file"], low_memory=False).query(T["base"])
+        try:     # v2.3: dir がある表は、その run から読む (標本調査だった行の事象の表 extra_rows_screen.py)
+            E = pd.read_csv((REPO / T["dir"] if "dir" in T else p2) / T["file"], low_memory=False).query(T["base"])
         except pd.errors.EmptyDataError:     # 該当の無い表 (列も無い)。件数 0 として記録する
             tim.append(dict(stage="rules", item=T["id"], s=time.perf_counter() - t0, n_marks=0)); continue
-        E = near_fchg(E, F, cfg["function_change"]["window_s"])
-        fl = E.eval(T["rule"]).astype(bool); nr = E.eval(T["near"]).astype(bool) & ~fl
+        E = near_fchg(E, F, cfg["function_change"]["window_s"], T.get("fchg_to_end", False))
+        eng = T.get("engine")      # v2.3: 文字列の列 (fchg_kinds) を規則に使う表は python (無ければ pandas の既定)
+        fl = E.eval(T["rule"], engine=eng).astype(bool); nr = E.eval(T["near"], engine=eng).astype(bool) & ~fl
         out.append(pd.DataFrame(dict(make=E.make, key=E.key, seg=E.seg, pop=pop, item=T["id"], type=T["type"], path=T["path"], t=E.t,
                                      t_end=E.get("t_end", E.t), flagged=fl, near=nr, score=E[T["score"]], fchg_kinds=E.fchg_kinds)))
         tim.append(dict(stage="rules", item=T["id"], s=time.perf_counter() - t0, n_marks=len(E)))
@@ -340,6 +342,7 @@ def denominators(St, P1, pop="sample"):
     s = St[St["pop"] == pop]
     return {"all": set(P1.seg), "TOYOTA": set(P1.seg[P1.make == "TOYOTA"]), "VW": set(P1.seg[P1.make == "VW"]),
             "tres_vw": set(P1.seg[(P1.panda_type == "tres") | (P1.make == "VW")]),
+            "tres": set(P1.seg[P1.panda_type == "tres"]),     # v2.3: VW の dos の panda も電圧が読めない (2026-12-18)。tres_vw は v2.2 までの写しのため残す
             "lead_act": set(s.seg[s.lead_act_s >= 1]), "acc_act": set(s.seg[s.act_s >= 1]), "acc_cmd": set(s.seg[s.has_acc_cmd & (s.act_s >= 1)]),
             "sat": set(P1.seg[P1.make.isin(["TOYOTA", "VW"])]),
             "toyota_acc": set(s.seg[(s.act_s >= 1) & (s.make == "TOYOTA")]), "vw_acc": set(s.seg[(s.act_s >= 1) & (s.make == "VW")])}
@@ -457,6 +460,10 @@ def main():
     P1s = P1[P1.seg.isin(set(segs.seg))]
     n_all = len(P1s); dur = float(P1s.dur_s.sum()) if "dur_s" in P1s else n_all * 60.0
     D = denominators(St, P1s, POP)
+    for nm, X in cfg.get("extra_denoms", {}).items():     # v2.3: 観測できる本の一覧 (extra_rows_screen.py の observable.csv)
+        O = pd.read_csv(REPO / X["file"], low_memory=False)
+        D[nm] = set(O.seg[O[X["column"]].fillna(False).astype(bool)]) & set(P1s.seg)
+    DENOM.update(cfg.get("denom_items", {}))              # v2.3: 項目の分母を設定で足す・変える (無ければ v2.2 と同じ)
     E = observable(E, D, POP)
     E.to_csv(out / "events_all.csv", index=False); F.to_csv(out / "fchg_events.csv", index=False); St.to_csv(out / "seg_stats.csv", index=False)
     Tm.to_csv(out / "timing_seg.csv", index=False)
